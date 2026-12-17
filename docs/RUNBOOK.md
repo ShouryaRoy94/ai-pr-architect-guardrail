@@ -35,7 +35,7 @@ Confirm these environment variables in Render:
 
 ### Static dashboard
 
-The Render Blueprint uses root directory `review-dashboard-ui`, build command `npm ci && npm run build:production`, and publish directory `dist/review-dashboard-ui/browser`. It injects `API_BASE_URL` from the orchestrator service URL. The production build fails if `API_BASE_URL` is missing and emits no localhost fallback.
+The Render Blueprint uses root directory `review-dashboard-ui`, build command `npm ci && npm run build:production`, and publish directory `dist/review-dashboard-ui/browser`. It injects `API_BASE_URL` from the orchestrator service URL. The production build fails if `API_BASE_URL` is missing, is not HTTPS, or points to a loopback host; it emits no localhost fallback.
 
 ### Secret handling
 

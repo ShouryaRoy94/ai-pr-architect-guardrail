@@ -235,11 +235,10 @@ The repository includes focused Java tests and Angular tests. Run them with:
 .\gradlew.bat test
 Set-Location .\review-dashboard-ui
 npm ci
-npm run build
 npm test
 ```
 
-Runtime validation requires PostgreSQL, the MCP server, the configured model provider, and the orchestrator to be available. Follow [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) for local validation and [SETUP.md](SETUP.md) / [RUNBOOK.md](RUNBOOK.md) for cloud deployment.
+For a production dashboard build, set `API_BASE_URL` to the deployed orchestrator's HTTPS `/api/reviews` URL and run `npm run build:production`. Runtime validation requires PostgreSQL, the MCP server, the configured model provider, and the orchestrator to be available. Follow [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) for local validation and [SETUP.md](SETUP.md) / [RUNBOOK.md](RUNBOOK.md) for cloud deployment.
 
 ## 11. Known limitations and next design steps
 

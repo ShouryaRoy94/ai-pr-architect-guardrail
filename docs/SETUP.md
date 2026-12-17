@@ -62,7 +62,7 @@ On the **static site**, confirm:
 | Publish directory | `dist/review-dashboard-ui/browser` |
 | `API_BASE_URL` | `https://<orchestrator-host>/api/reviews` |
 
-The production frontend build fails if `API_BASE_URL` is unset or is not HTTP(S). It does not embed a localhost fallback.
+The production frontend build fails if `API_BASE_URL` is unset, is not HTTPS, or points to a loopback host. It does not embed a localhost fallback.
 
 ## 4. Deploy in dependency order
 
@@ -70,7 +70,7 @@ The cloud profile disables eager MCP initialization, allowing the orchestrator t
 
 1. Deploy the MCP service. Wait for Render to show it is live and its logs show the Spring application started.
 2. Deploy the orchestrator. Confirm startup completes and Render detects its configured `PORT`.
-3. Deploy the static site. Confirm the production build succeeds and the generated runtime configuration points at the deployed orchestrator.
+3. Deploy the static site. Confirm the production build succeeds and the generated runtime configuration points at the deployed orchestrator. If a previous deployment still calls localhost, verify the Render build command and `API_BASE_URL`, then trigger a fresh deploy.
 
 The cloud profile's 60-second MCP request timeout applies when a review invokes MCP tools. On a free plan, a sleeping MCP service can delay those first calls; see [the runbook startup troubleshooting](RUNBOOK.md#orchestrator-fails-during-startup) if MCP requests fail.
 

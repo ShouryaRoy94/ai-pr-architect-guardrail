@@ -164,7 +164,7 @@ npm ci
 npm start
 ```
 
-Open <http://localhost:4200>. The dashboard calls the orchestrator at `http://localhost:8080`.
+Open <http://localhost:4200>. In development, Angular proxies `/api` requests to the orchestrator at `http://localhost:8080`.
 
 ## 6. Build and test
 
@@ -179,18 +179,17 @@ For the Angular app:
 ```powershell
 Set-Location .\review-dashboard-ui
 npm ci
-npm run build
 npm test
 ```
 
-The standard `build` command is for local development. For a production build, set `API_BASE_URL` to the deployed orchestrator's HTTPS `/api/reviews` URL and run:
+The production build requires `API_BASE_URL`. Set it to the deployed orchestrator's HTTPS `/api/reviews` URL and run:
 
 ```powershell
 $env:API_BASE_URL = "https://<orchestrator-service>.onrender.com/api/reviews"
 npm run build:production
 ```
 
-The production build fails if `API_BASE_URL` is unset, preventing a localhost URL from being embedded in the deployed dashboard. The Render Blueprint sets this variable for the static site automatically.
+The production build fails if `API_BASE_URL` is unset, is not HTTPS, or points to a loopback host, preventing a localhost URL from being embedded in the deployed dashboard. The Render Blueprint sets this variable for the static site automatically.
 
 The Angular test script uses ChromeHeadless through Karma and requires a compatible Chrome/Chromium installation.
 

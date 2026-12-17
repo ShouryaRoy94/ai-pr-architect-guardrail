@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, isDevMode } from '@angular/core';
 import { Observable } from 'rxjs';
 import { PrReviewSummary } from '../models/review.models';
 
@@ -19,6 +19,9 @@ export class ReviewApiService {
   private resolveBaseUrl(): string {
     const apiBaseUrl = window.__GUARDRAIL_CONFIG__?.apiBaseUrl;
     if (!apiBaseUrl) {
+      if (isDevMode()) {
+        return '/api/reviews';
+      }
       throw new Error('Review API base URL is not configured.');
     }
     return apiBaseUrl;

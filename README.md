@@ -53,9 +53,9 @@ The screenshot shows a completed review of the public `spring-projects/spring-pe
 2. Provide an external PostgreSQL database and set `DATABASE_URL`, `DATABASE_USERNAME`, and `DATABASE_PASSWORD` on the orchestrator.
 3. Enter the required secrets in Render: `GOOGLE_API_KEY`, `GITHUB_TOKEN`, and `GITHUB_WEBHOOK_SECRET`.
 4. Confirm Render's service URL variables and dashboard origin: `MCP_SERVER_URL`, `API_BASE_URL`, and `CORS_ALLOWED_ORIGINS`.
-5. Deploy the MCP service before the orchestrator. The orchestrator initializes its MCP client during startup, so the MCP endpoint must be reachable.
+5. Deploy the MCP service and orchestrator. The cloud profile does not wait for MCP initialization before opening the API port; MCP must be available when a review invokes its tools.
 
-`sync: false` in the Blueprint means Render prompts for a value; it does not set the environment variable to the literal string `false`. The frontend production build fails if `API_BASE_URL` is missing. Details and troubleshooting steps are in the [deployment runbook](docs/RUNBOOK.md#render-deployment).
+`sync: false` in the Blueprint means Render prompts for a value; it does not set the environment variable to the literal string `false`. For the static site, use `npm ci && npm run build:production` and set `API_BASE_URL` to the orchestrator's HTTPS `/api/reviews` URL. The production build rejects missing, non-HTTPS, or loopback URLs. If the live dashboard still calls localhost, verify the Render build command and `API_BASE_URL`, then trigger a fresh deploy. Details and troubleshooting steps are in the [deployment runbook](docs/RUNBOOK.md#render-deployment).
 
 ## API overview
 
@@ -118,7 +118,6 @@ For a local environment with Java 21, Docker Compose, Node.js/npm, PostgreSQL, a
 .\gradlew.bat test
 Set-Location .\review-dashboard-ui
 npm ci
-npm run build
 npm test
 ```
 
