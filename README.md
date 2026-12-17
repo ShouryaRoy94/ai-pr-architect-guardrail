@@ -14,6 +14,12 @@ An AI-assisted pull request review workbench that combines deterministic Java AS
 - Stores review runs and findings in PostgreSQL.
 - Displays status, summaries, findings, suggested fixes, and generated test drafts in the Angular dashboard.
 
+## Working Screenshot
+
+![AI PR Architect Guardrail dashboard showing a completed review](docs/images/dashboard-working.png)
+
+The dashboard screenshot shows the completed `spring-projects/spring-petclinic` PR #2681 review.
+
 ## Architecture
 
 ```mermaid
@@ -89,11 +95,14 @@ Further operational and security guidance is in [docs/RUNBOOK.md](docs/RUNBOOK.m
 
 ```text
 ai-pr-architect-guardrail/
+├── LICENSE
 ├── mcp-code-inspector-server/   # MCP tools and Java AST analysis
 ├── pr-review-orchestrator/      # Webhooks, REST API, GitHub client, AI, persistence
 ├── review-dashboard-ui/         # Angular 19 UI
 ├── docs/
 │   ├── ARCHITECTURE.md
+│   ├── images/
+│   │   └── dashboard-working.png
 │   ├── RUNBOOK.md
 │   ├── SETUP.md
 │   └── SDD.md
@@ -116,4 +125,4 @@ npm test
 
 ## License
 
-No license file is currently included. Add a license before publishing if you intend to grant reuse or distribution rights.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
