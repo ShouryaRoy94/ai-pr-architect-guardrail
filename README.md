@@ -2,9 +2,7 @@
 
 An AI-assisted pull request review service. It combines deterministic Java AST checks, Spring AI model reasoning, GitHub pull request data, PostgreSQL persistence, and an Angular dashboard.
 
-> **Deployment status:** The repository includes a Render Blueprint for a cloud deployment. The hosted stack is a deployable prototype, not a production-hardened review system. Findings and generated test drafts are suggestions for a human reviewer.
->
-> **Live dashboard:** [Open AI PR Architect Guardrail](https://review-dashboard-ui.onrender.com).
+> **Live deployment:** [Open the dashboard](https://review-dashboard-ui.onrender.com). This prototype is intended for controlled evaluation. Findings and generated drafts are suggestions for human review.
 
 ## Production deployment architecture
 
