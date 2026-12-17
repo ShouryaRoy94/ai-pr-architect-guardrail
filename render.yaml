@@ -15,13 +15,17 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: cloud
+      - key: SPRING_AI_MODEL_CHAT
+        value: google-genai
+      - key: GOOGLE_MODEL
+        value: gemini-2.5-flash
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_USERNAME
         sync: false
       - key: DATABASE_PASSWORD
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: GOOGLE_API_KEY
         sync: false
       - key: GITHUB_TOKEN
         sync: false

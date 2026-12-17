@@ -10,7 +10,7 @@ flowchart LR
     ORCH -->|GitHub REST API<br/>metadata, files, contents, optional comments| GitHub
     ORCH -->|MCP Streamable HTTP| MCP[MCP code inspector<br/>Spring Boot :8081]
     ORCH -->|JPA| PG[(PostgreSQL :5432)]
-    ORCH -->|ChatClient| LLM[Ollama :11434<br/>or Anthropic cloud]
+    ORCH -->|ChatClient| LLM[Ollama :11434<br/>or Gemini / Anthropic cloud]
     REDIS[(Redis :6379)] -. reserved; not currently connected .-> ORCH
 ```
 
@@ -87,7 +87,7 @@ sequenceDiagram
 - The dashboard communicates with the local orchestrator over HTTP during development. The API currently has no authentication.
 - Webhook requests cross an external trust boundary and are accepted only after HMAC-SHA256 signature verification.
 - PR source code and diffs are fetched from GitHub. They become model prompt content.
-- In the local profile, prompt content is sent to the configured Ollama endpoint. In the cloud profile, prompt content is sent to Anthropic.
+- In the local profile, prompt content is sent to the configured Ollama endpoint. The cloud profile uses Google Gemini by default and can select Anthropic with `SPRING_AI_MODEL_CHAT`.
 - Review summaries, errors, generated test drafts, and findings are persisted in PostgreSQL.
 - Optional PR comment publishing crosses back into GitHub with the configured token.
 

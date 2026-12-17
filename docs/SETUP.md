@@ -12,7 +12,7 @@ Install and verify:
 | JDK | Java 21; required by the Gradle toolchain |
 | Docker Desktop or Docker Engine | Docker Compose for PostgreSQL (Redis is optional) |
 | Node.js and npm | Node.js 20.11+ recommended for Angular 19 |
-| Ollama **or** Anthropic API access | Local model inference or cloud profile |
+| Ollama **or** Google Gemini API access | Local model inference or cloud profile |
 | GitHub token (recommended) | Authenticated API rate limits and access to private repositories |
 
 The Gradle wrapper is committed, so a separate Gradle installation is not required.
@@ -101,15 +101,22 @@ Local model inference avoids sending review prompts to a hosted model, but GitHu
 
 The default profile is `local`; no profile argument is needed when starting the orchestrator.
 
-### Option B: Anthropic cloud profile
+### Option B: Google Gemini cloud profile (default)
 
 Set the API key in the terminal that will start the orchestrator:
 
 ```powershell
-$env:ANTHROPIC_API_KEY = "<your-anthropic-api-key>"
+$env:GOOGLE_API_KEY = "<your-google-ai-studio-api-key>"
 ```
 
-The cloud profile sends PR-derived prompt content to the configured model provider. Use it only when your organization's data-handling rules permit this.
+The cloud profile uses Gemini `gemini-2.5-flash` by default. Override the model with `GOOGLE_MODEL` if needed. The cloud profile sends PR-derived prompt content to the configured model provider; use it only when your organization's data-handling rules permit this.
+
+To select Anthropic instead, set both its API key and the chat provider before starting the cloud profile:
+
+```powershell
+$env:ANTHROPIC_API_KEY = "<your-anthropic-api-key>"
+$env:SPRING_AI_MODEL_CHAT = "anthropic"
+```
 
 ## 5. Start the services
 
@@ -135,7 +142,7 @@ The orchestrator uses port `8080`, connects to PostgreSQL on `5432`, MCP on `808
 
 ### Terminal 2 alternative: cloud profile
 
-After setting `ANTHROPIC_API_KEY` in this terminal:
+After setting `GOOGLE_API_KEY` in this terminal (or configuring Anthropic as described above):
 
 ```powershell
 .\gradlew.bat :pr-review-orchestrator:bootRun --args="--spring.profiles.active=cloud"

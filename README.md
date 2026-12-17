@@ -10,7 +10,7 @@ An AI-assisted pull request review workbench that combines deterministic Java AS
 - Accepts signed GitHub `pull_request` webhooks at `POST /api/webhooks/github`.
 - Fetches live PR metadata, changed-file diffs, and a bounded number of changed Java source files from GitHub.
 - Uses the MCP code-inspector server for deterministic Java AST checks and makes a JUnit 5 syntax-validation tool available to the review agent.
-- Uses a Spring AI `ChatClient` with either local Ollama inference or the optional Anthropic cloud profile.
+- Uses a Spring AI `ChatClient` with local Ollama inference or a cloud profile using Google Gemini by default (Anthropic is also selectable).
 - Stores review runs and findings in PostgreSQL.
 - Displays status, summaries, findings, suggested fixes, and generated test drafts in the Angular dashboard.
 
@@ -29,7 +29,7 @@ flowchart LR
     API -->|GitHub REST API| GH
     API -->|MCP Streamable HTTP| MCP[Java code inspector<br/>Spring Boot :8081]
     API -->|JPA| DB[(PostgreSQL :5432)]
-    API -->|Spring AI ChatClient| MODEL[Ollama local<br/>or Anthropic cloud]
+    API -->|Spring AI ChatClient| MODEL[Ollama local<br/>or Gemini / Anthropic cloud]
     REDIS[(Redis :6379<br/>reserved / not currently used)] -.-> API
 ```
 
@@ -43,13 +43,13 @@ The review pipeline and component responsibilities are described in [docs/ARCHIT
 - PostgreSQL 16; Redis 7 is included in Compose but is not currently used by the application
 - Angular 19
 - Local model profile: Ollama `qwen2.5-coder:14b`
-- Optional cloud profile: Anthropic `claude-sonnet-4-6`
+- Cloud profile default: Google Gemini `gemini-2.5-flash`; optional Anthropic `claude-sonnet-4-6`
 
 ## Get started
 
 Follow [docs/SETUP.md](docs/SETUP.md) for a clean-clone setup, environment configuration, service startup, and a first PR review.
 
-At a glance, you need JDK 21, Docker Compose, Node.js/npm, and either Ollama or an Anthropic API key:
+At a glance, you need JDK 21, Docker Compose, Node.js/npm, and either Ollama or a Google Gemini API key:
 
 ```powershell
 docker compose up -d postgres

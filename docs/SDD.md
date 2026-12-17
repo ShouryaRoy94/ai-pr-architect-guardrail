@@ -11,7 +11,7 @@
 | Client | Angular 19 |
 | Persistence | PostgreSQL 16 |
 | Local model | Ollama `qwen2.5-coder:14b` |
-| Cloud model option | Anthropic `claude-sonnet-4-6` |
+| Cloud model default | Google Gemini `gemini-2.5-flash` |
 
 ## 1. Purpose and scope
 
@@ -23,7 +23,7 @@ The system accepts GitHub pull requests, obtains live PR data, applies determini
 - Ground review prompts in GitHub PR metadata, changed-file patches, and selected source files.
 - Combine deterministic AST checks with model-generated review suggestions.
 - Persist lifecycle state and findings so the UI can poll independently of model latency.
-- Allow local Ollama inference and an optional cloud model profile.
+- Allow local Ollama inference and a cloud profile with Google Gemini by default or Anthropic as an alternative.
 
 ### Out of scope
 
@@ -112,7 +112,7 @@ Angular 19 single-page application. It submits PR URLs, retrieves review data, p
 
 ### 4.3 Model behavior and latency
 
-The local profile uses Ollama and `qwen2.5-coder:14b`. The cloud profile selects Anthropic. Model calls are synchronous within the asynchronous review worker, so request latency does not block the initial submit response but can delay the terminal state. Local CPU inference, first model load, and large prompts may take several minutes. The current implementation does not configure a dedicated bounded review executor or an explicit Ollama request timeout.
+The local profile uses Ollama and `qwen2.5-coder:14b`. The cloud profile selects Google Gemini by default; `SPRING_AI_MODEL_CHAT=anthropic` selects Anthropic instead. Model calls are synchronous within the asynchronous review worker, so request latency does not block the initial submit response but can delay the terminal state. Local CPU inference, first model load, and large prompts may take several minutes. The current implementation does not configure a dedicated bounded review executor or an explicit Ollama request timeout.
 
 ## 5. API contracts
 
@@ -198,7 +198,10 @@ The complexity metric counts selected AST decision constructs. These checks are 
 | Dashboard | `localhost:4200` | Angular development server |
 | `GITHUB_TOKEN` | Optional environment variable | Authenticated GitHub API access and optional comment posting |
 | `GITHUB_WEBHOOK_SECRET` | Empty by default | Required for valid signed webhooks |
-| `ANTHROPIC_API_KEY` | Required for cloud profile | Anthropic authentication |
+| `GOOGLE_API_KEY` | Required for default cloud provider | Gemini Developer API authentication |
+| `GOOGLE_MODEL` | `gemini-2.5-flash` | Google GenAI chat model |
+| `SPRING_AI_MODEL_CHAT` | `google-genai` in cloud profile | Selects `google-genai` or `anthropic` |
+| `ANTHROPIC_API_KEY` | Required when selecting `anthropic` | Anthropic authentication |
 
 The Spring AI MCP client request timeout is configured as 60 seconds. This is separate from the model's HTTP request behavior.
 
@@ -208,7 +211,7 @@ The Spring AI MCP client request timeout is configured as 60 seconds. This is se
 - Webhook signatures are verified using HMAC-SHA256 and constant-time byte comparison.
 - GitHub API calls include an explicit User-Agent and GitHub API version header.
 - A GitHub token should be fine-grained and limited to the required repositories and permissions.
-- Local profile sends model prompts to the configured Ollama endpoint. Cloud profile sends PR-derived prompt content to Anthropic; confirm data-handling approval first.
+- Local profile sends model prompts to the configured Ollama endpoint. Cloud profile sends PR-derived prompt content to Google Gemini by default, or Anthropic when selected; confirm data-handling approval first.
 - The application has no authentication/authorization layer. Do not expose its REST endpoints publicly.
 - Local database credentials in Compose are development-only.
 - Comment posting mutates GitHub PR discussions and is disabled by default.

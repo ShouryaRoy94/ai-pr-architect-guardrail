@@ -11,16 +11,21 @@ spring:
       ddl-auto: update
     open-in-view: false
   ai:
+    model:
+      chat: ${SPRING_AI_MODEL_CHAT:google-genai}
     mcp:
       client:
         streamable-http:
           connections:
             code-inspector:
               url: ${MCP_SERVER_URL:http://localhost:8081}
-    model:
-      chat: anthropic
+    google:
+      genai:
+        api-key: ${GOOGLE_API_KEY:}
+        chat:
+          model: ${GOOGLE_MODEL:gemini-2.5-flash}
     anthropic:
-      api-key: ${ANTHROPIC_API_KEY}
+      api-key: ${ANTHROPIC_API_KEY:}
       chat:
         options:
           model: claude-sonnet-4-6
