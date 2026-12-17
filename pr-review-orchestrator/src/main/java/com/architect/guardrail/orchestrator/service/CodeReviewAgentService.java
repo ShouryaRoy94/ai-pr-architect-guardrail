@@ -4,24 +4,33 @@ import com.architect.guardrail.orchestrator.dto.AgentReviewResult;
 import com.architect.guardrail.orchestrator.dto.GitHubPrFile;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.http.HttpTimeoutException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 @Service
 public class CodeReviewAgentService {
 
+    private static final Logger logger = LoggerFactory.getLogger(CodeReviewAgentService.class);
     private static final int MAX_FILES_IN_PROMPT = 10;
     private static final int MAX_PATCH_CHARACTERS = 2_000;
     private static final int MAX_SOURCE_PROMPT_CHARACTERS = 30_000;
+    private static final int MAX_MCP_CALL_ATTEMPTS = 3;
+    private static final long MCP_RETRY_DELAY_MILLIS = 1_000L;
 
     private final ChatClient prReviewChatClient;
     private final ObjectProvider<ToolCallbackProvider> mcpToolCallbackProvider;
@@ -90,6 +99,8 @@ public class CodeReviewAgentService {
 
                 Review only the supplied live GitHub PR metadata, changed-file diffs, and source.
                 Java source shown with an MCP AST report was fully inspected by the MCP server.
+                Files without an MCP AST ANALYSIS block were not AST-inspected; review their
+                supplied diffs and source without claiming MCP validation.
                 Do not invent file contents or findings. Use validate_junit5_test_syntax for each
                 generated JUnit 5 test before returning structured AgentReviewResult JSON with
                 overallSummary, comments, and generatedTests.
@@ -126,21 +137,82 @@ public class CodeReviewAgentService {
                 ));
 
         Map<String, String> reports = new LinkedHashMap<>();
-        sourceByFile.forEach((fileName, source) -> {
+        for (Map.Entry<String, String> entry : sourceByFile.entrySet()) {
+            String fileName = entry.getKey();
+            String source = entry.getValue();
+            if (source == null || source.isBlank()) {
+                continue;
+            }
+
+            String input;
             try {
-                String input = objectMapper.writeValueAsString(Map.of(
+                input = objectMapper.writeValueAsString(Map.of(
                         "fileName", fileName,
                         "javaSource", source
                 ));
-                reports.put(fileName, inspector.call(input));
             } catch (JsonProcessingException exception) {
                 throw new IllegalStateException(
                         "Could not prepare Java source for MCP AST inspection: " + fileName,
                         exception
                 );
             }
-        });
+
+            String report = callInspectorWithRetry(inspector, fileName, input);
+            if (report != null && !report.isBlank()) {
+                reports.put(fileName, report);
+            }
+        }
         return reports;
+    }
+
+    private String callInspectorWithRetry(ToolCallback inspector, String fileName, String input) {
+        for (int attempt = 1; attempt <= MAX_MCP_CALL_ATTEMPTS; attempt++) {
+            try {
+                return inspector.call(input);
+            } catch (RuntimeException exception) {
+                boolean retryable = isRetryableTransportFailure(exception);
+                if (!retryable || attempt == MAX_MCP_CALL_ATTEMPTS) {
+                    logger.warn(
+                            "Skipping MCP AST report for {} after {} attempt(s); retryable={}",
+                            fileName,
+                            attempt,
+                            retryable,
+                            exception
+                    );
+                    return null;
+                }
+
+                logger.warn(
+                        "MCP AST inspection attempt {}/{} failed for {}; retrying",
+                        attempt,
+                        MAX_MCP_CALL_ATTEMPTS,
+                        fileName,
+                        exception
+                );
+                try {
+                    Thread.sleep(MCP_RETRY_DELAY_MILLIS * attempt);
+                } catch (InterruptedException interruptedException) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(
+                            "Interrupted while retrying MCP AST inspection for " + fileName,
+                            interruptedException
+                    );
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isRetryableTransportFailure(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof HttpTimeoutException
+                    || cause instanceof TimeoutException
+                    || cause instanceof ConnectException
+                    || cause instanceof IOException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String formatSource(String fileName, String source, int[] sourceCharacters) {

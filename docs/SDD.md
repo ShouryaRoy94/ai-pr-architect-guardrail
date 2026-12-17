@@ -73,14 +73,14 @@ Render assigns the HTTP port through `PORT`. The local-development profile uses 
 
 ### 3.2 `mcp-code-inspector-server` — Render web service
 
-Exposes synchronous Streamable HTTP MCP tools:
+Exposes synchronous tools over stateless Streamable HTTP:
 
 - `inspect_java_class_ast`: parse Java 21 source and return class metadata and deterministic findings.
 - `validate_junit5_test_syntax`: parse a Java test source file and return syntax errors, if any.
 
 The analyzer is AST-based and rule-driven; it does not compile source or resolve all symbol relationships.
 
-The orchestrator connects to its Streamable HTTP endpoint using `MCP_SERVER_URL`. The local-development profile uses port `8081`.
+The orchestrator connects to its stateless Streamable HTTP endpoint using `MCP_SERVER_URL`. Stateless transport avoids requiring session IDs to survive requests through the hosted service boundary. The local-development profile uses port `8081`.
 
 ### 3.3 `review-dashboard-ui` — Render static site
 

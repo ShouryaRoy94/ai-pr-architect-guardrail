@@ -33,12 +33,12 @@ The service has no user authentication or authorization. CORS restricts which br
 
 ### MCP code inspector
 
-The Spring Boot service exposes Streamable HTTP MCP tools:
+The Spring Boot service exposes stateless Streamable HTTP MCP tools:
 
 - `inspect_java_class_ast` parses Java source and returns class metadata, method signatures, complexity estimates, and deterministic findings.
 - `validate_junit5_test_syntax` parses generated Java test source and reports syntax errors.
 
-The analyzer does not compile reviewed code, resolve all symbols, or execute generated tests.
+The analyzer does not compile reviewed code, resolve all symbols, or execute generated tests. If an individual MCP AST inspection fails after a bounded retry for transient transport errors, the review continues without that file's AST report and instructs the model to review only the supplied diff and source.
 
 ### External dependencies
 

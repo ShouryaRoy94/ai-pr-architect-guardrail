@@ -12,7 +12,7 @@ spring:
         instructions: >
           Inspects Java source code ASTs for Spring Boot and SOLID anti-patterns,
           checks method complexity and field injection, and validates JUnit 5 test syntax.
-        protocol: STREAMABLE
+        protocol: STATELESS
         type: SYNC
         capabilities:
           tool: true
