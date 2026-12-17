@@ -11,7 +11,7 @@
 | Client | Angular 19 |
 | Persistence | PostgreSQL 16 |
 | Local model | Ollama `qwen2.5-coder:14b` |
-| Cloud model default | Google Gemini `gemini-2.5-flash` |
+| Cloud model default | Google Gemini `gemini-3.5-flash-lite` |
 
 ## 1. Purpose and scope
 
@@ -207,7 +207,7 @@ The following localhost addresses and port values describe local development onl
 | `GITHUB_TOKEN` | Optional environment variable | Authenticated GitHub API access and optional comment posting |
 | `GITHUB_WEBHOOK_SECRET` | Empty by default | Required for valid signed webhooks |
 | `GOOGLE_API_KEY` | Required for default cloud provider | Gemini Developer API authentication |
-| `GOOGLE_MODEL` | `gemini-2.5-flash` | Google GenAI chat model |
+| `GOOGLE_MODEL` | `gemini-3.5-flash-lite` | Google GenAI chat model |
 | `SPRING_AI_MODEL_CHAT` | `google-genai` in cloud profile | Selects `google-genai` or `anthropic` |
 | `ANTHROPIC_API_KEY` | Required when selecting `anthropic` | Anthropic authentication |
 

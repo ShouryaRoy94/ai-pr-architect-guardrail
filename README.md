@@ -27,7 +27,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for runtime flows and trust bou
 - Accepts signed GitHub `pull_request` webhooks at `POST /api/webhooks/github`.
 - Fetches PR metadata, changed-file diffs, and a bounded number of changed Java source files from GitHub.
 - Uses the MCP code inspector for deterministic Java AST analysis and JUnit 5 syntax validation.
-- Uses Google Gemini (`gemini-2.5-flash`) by default in the cloud profile; Anthropic is selectable. Local development can use Ollama (`qwen2.5-coder:14b`).
+- Uses Google Gemini (`gemini-3.5-flash-lite`) by default in the cloud profile; Anthropic is selectable. Local development can use Ollama (`qwen2.5-coder:14b`).
 - Persists review lifecycle state, summaries, and findings in PostgreSQL.
 - Displays review status and findings in the Angular dashboard.
 
@@ -44,7 +44,7 @@ The screenshot shows a completed review of the public `spring-projects/spring-pe
 - JavaParser 3.28.2
 - PostgreSQL 16; Redis is present in local Compose but is not used by the application
 - Angular 19
-- Cloud model default: Google Gemini `gemini-2.5-flash`; Anthropic is optional
+- Cloud model default: Google Gemini `gemini-3.5-flash-lite`; Anthropic is optional
 - Local model option: Ollama `qwen2.5-coder:14b`
 
 ## Render deployment

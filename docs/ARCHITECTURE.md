@@ -44,7 +44,7 @@ The analyzer does not compile reviewed code, resolve all symbols, or execute gen
 
 - **GitHub:** PR metadata, changed files, file contents, and optional issue comments.
 - **Managed PostgreSQL:** durable review state and findings, using a JDBC URL supplied to the orchestrator.
-- **Google Gemini:** default cloud model (`gemini-2.5-flash`); Anthropic can be selected with `SPRING_AI_MODEL_CHAT=anthropic`.
+- **Google Gemini:** default cloud model (`gemini-3.5-flash-lite`); Anthropic can be selected with `SPRING_AI_MODEL_CHAT=anthropic`.
 - **Render:** static hosting and Java web services. Free instances may sleep when idle.
 
 ## Review flow
@@ -104,7 +104,7 @@ The cloud profile disables eager MCP client initialization so the orchestrator c
 | `CORS_ALLOWED_ORIGINS` | Orchestrator | Exact frontend origin(s); comma-separated values supported |
 | `API_BASE_URL` | Dashboard build | Orchestrator HTTPS `/api/reviews` URL |
 | `GOOGLE_API_KEY` | Orchestrator | Gemini Developer API credential |
-| `GOOGLE_MODEL` | Orchestrator | Gemini model; defaults to `gemini-2.5-flash` |
+| `GOOGLE_MODEL` | Orchestrator | Gemini model; defaults to `gemini-3.5-flash-lite` |
 | `SPRING_AI_MODEL_CHAT` | Orchestrator | Cloud model provider; defaults to `google-genai` |
 | `GITHUB_TOKEN` | Orchestrator | GitHub API authentication and optional comment posting |
 | `GITHUB_WEBHOOK_SECRET` | Orchestrator | HMAC verification of GitHub webhook requests |

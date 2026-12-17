@@ -18,7 +18,7 @@ services:
       - key: SPRING_AI_MODEL_CHAT
         value: google-genai
       - key: GOOGLE_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_USERNAME

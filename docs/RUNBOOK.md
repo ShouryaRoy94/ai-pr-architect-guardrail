@@ -28,7 +28,7 @@ Confirm these environment variables in Render:
 | `CORS_ALLOWED_ORIGINS` | Exact dashboard origin(s); comma-separated values supported |
 | `SPRING_AI_MODEL_CHAT` | `google-genai` by default; use `anthropic` only with its key |
 | `GOOGLE_API_KEY` | Required for Gemini |
-| `GOOGLE_MODEL` | Defaults to `gemini-2.5-flash` |
+| `GOOGLE_MODEL` | Defaults to `gemini-3.5-flash-lite` |
 | `GITHUB_TOKEN` | Recommended for GitHub API rate limits and private repository access |
 | `GITHUB_WEBHOOK_SECRET` | Required for signed webhook requests |
 | `GUARDRAIL_GITHUB_POSTCOMMENTS` | Keep `false` unless comment posting is authorized |

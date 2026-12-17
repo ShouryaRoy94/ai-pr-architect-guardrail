@@ -115,7 +115,7 @@ $env:MCP_SERVER_URL = "http://localhost:8081"
 $env:CORS_ALLOWED_ORIGINS = "http://localhost:4200"
 ```
 
-These database, MCP, and CORS values are only for running the cloud model profile against local services. The cloud profile requires `PORT`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS`; it does not fall back to localhost. Render supplies production values through the Blueprint. The cloud profile uses Gemini `gemini-2.5-flash` by default. Override the model with `GOOGLE_MODEL` if needed. The cloud profile sends PR-derived prompt content to the configured model provider; use it only when your organization's data-handling rules permit this.
+These database, MCP, and CORS values are only for running the cloud model profile against local services. The cloud profile requires `PORT`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS`; it does not fall back to localhost. Render supplies production values through the Blueprint. The cloud profile uses Gemini `gemini-3.5-flash-lite` by default. Override the model with `GOOGLE_MODEL` if needed. The cloud profile sends PR-derived prompt content to the configured model provider; use it only when your organization's data-handling rules permit this.
 
 To select Anthropic instead, set both its API key and the chat provider before starting the cloud profile:
 

@@ -31,7 +31,7 @@ The Blueprint wires:
 - `MCP_SERVER_URL` to the MCP service's HTTPS host.
 - `API_BASE_URL` to the orchestrator's HTTPS `/api/reviews` endpoint.
 - `CORS_ALLOWED_ORIGINS` to the Blueprint dashboard's Render hostname.
-- The cloud Spring profile to Google Gemini by default (`gemini-2.5-flash`).
+- The cloud Spring profile to Google Gemini by default (`gemini-3.5-flash-lite`).
 
 Render's assigned service URL must match the dashboard's allowed origin. If you manually create a static site with another service name or use a custom domain, change the API service's `CORS_ALLOWED_ORIGINS` to that exact origin (scheme and host, no trailing slash) and redeploy the API.
 
@@ -43,7 +43,7 @@ On the **orchestrator** service, verify:
 |---|---|
 | `SPRING_PROFILES_ACTIVE` | `cloud` |
 | `SPRING_AI_MODEL_CHAT` | `google-genai` (or `anthropic` if deliberately selected) |
-| `GOOGLE_MODEL` | `gemini-2.5-flash` unless a supported alternative is selected |
+| `GOOGLE_MODEL` | `gemini-3.5-flash-lite` unless a supported alternative is selected |
 | `DATABASE_URL` | Valid JDBC URL to the provisioned PostgreSQL database |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Credentials for that database |
 | `GOOGLE_API_KEY` | Required when using `google-genai` |
