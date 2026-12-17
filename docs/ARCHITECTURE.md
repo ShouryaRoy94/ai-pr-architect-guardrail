@@ -1,116 +1,128 @@
-# Architecture and Review Flow
+# Production Deployment Architecture
 
-## System context (local development)
+This document describes the deployed topology represented by the repository's Render Blueprint. It distinguishes deployed services from local-development addresses and records the remaining security and reliability gaps.
+
+## System context
 
 ```mermaid
 flowchart LR
-    Reviewer[Reviewer] --> UI[Angular dashboard<br/>localhost:4200]
-    GitHub[GitHub repository] -->|Signed pull_request webhook| ORCH
-    UI -->|REST API| ORCH[PR review orchestrator<br/>Spring Boot :8080]
-    ORCH -->|GitHub REST API<br/>metadata, files, contents, optional comments| GitHub
-    ORCH -->|MCP Streamable HTTP| MCP[MCP code inspector<br/>Spring Boot :8081]
-    ORCH -->|JPA| PG[(PostgreSQL :5432)]
-    ORCH -->|ChatClient| LLM[Ollama :11434<br/>or Gemini / Anthropic cloud]
-    REDIS[(Redis :6379)] -. reserved; not currently connected .-> ORCH
+    Browser[Reviewer browser] -->|HTTPS| UI[Angular static site<br/>Render]
+    UI -->|HTTPS REST<br/>API_BASE_URL| API[PR review orchestrator<br/>Render Web Service]
+    GH[GitHub PR / webhook] -->|Signed pull_request webhook<br/>optional| API
+    API -->|GitHub REST API| GH
+    API -->|Streamable HTTP<br/>MCP_SERVER_URL| MCP[Java code inspector<br/>Render Web Service]
+    API -->|JDBC / TLS<br/>DATABASE_URL| DB[(Managed PostgreSQL<br/>external provider)]
+    API -->|HTTPS<br/>API key authentication| LLM[Google Gemini<br/>Anthropic optional]
 ```
 
-## Component responsibilities
+The Render Blueprint provisions the static dashboard and two Java web services. PostgreSQL is external and is not provisioned by `render.yaml`; the operator supplies a compatible database and credentials. Render assigns the web-service `PORT`. Service-to-service URLs and the dashboard API URL are configured through the Blueprint and environment variables.
+
+The cloud profile must use deployed URLs only. `MCP_SERVER_URL`, `CORS_ALLOWED_ORIGINS`, and `PORT` are required; the production Angular build requires `API_BASE_URL`. No cloud configuration falls back to localhost.
+
+## Components and trust boundaries
 
 ### Dashboard
 
-The Angular app submits PR URLs to `POST /api/reviews`, retrieves list/detail data, polls a selected review while it is `PENDING` or `IN_PROGRESS`, and renders its summary and findings. Severity filters and copy actions are client-side UI behavior.
+The Angular 19 static site is delivered over HTTPS. The production build writes the supplied `API_BASE_URL` to a runtime configuration file. It calls the orchestrator's review REST endpoints and polls active reviews.
 
 ### Orchestrator
 
-The Spring Boot service is the workflow owner. It validates URL submissions, verifies webhook signatures, fetches live PR context, invokes MCP analysis and model reasoning, persists state/findings, and optionally posts a PR comment. Review work is asynchronous relative to the initial submission response.
+The Spring Boot service owns review intake and processing. It validates PR URLs, verifies signed webhooks, calls the GitHub REST API, coordinates MCP analysis and model reasoning, and persists review records and findings. Review work runs asynchronously after the initial `202 Accepted` response.
+
+The service has no user authentication or authorization. CORS restricts which browser origins can read responses, but does not prevent non-browser clients from calling the API.
 
 ### MCP code inspector
 
-The MCP server exposes two synchronous tools:
+The Spring Boot service exposes Streamable HTTP MCP tools:
 
-1. `inspect_java_class_ast` parses Java 21 source and returns class metadata, method signatures, complexity estimates, and deterministic findings.
-2. `validate_junit5_test_syntax` parses generated Java test source and returns syntax validity/errors.
+- `inspect_java_class_ast` parses Java source and returns class metadata, method signatures, complexity estimates, and deterministic findings.
+- `validate_junit5_test_syntax` parses generated Java test source and reports syntax errors.
 
-The syntax tool does not resolve dependencies, compile tests, or execute them.
+The analyzer does not compile reviewed code, resolve all symbols, or execute generated tests.
 
-### Persistence and infrastructure
+### External dependencies
 
-PostgreSQL stores review records and findings. Docker Compose also starts Redis, but the application currently has no Redis client, cache, or queue configured. PostgreSQL and Redis data are stored in named Docker volumes.
+- **GitHub:** PR metadata, changed files, file contents, and optional issue comments.
+- **Managed PostgreSQL:** durable review state and findings, using a JDBC URL supplied to the orchestrator.
+- **Google Gemini:** default cloud model (`gemini-2.5-flash`); Anthropic can be selected with `SPRING_AI_MODEL_CHAT=anthropic`.
+- **Render:** static hosting and Java web services. Free instances may sleep when idle.
 
-## End-to-end sequence
+## Review flow
 
 ```mermaid
 sequenceDiagram
     actor Reviewer
-    participant UI as Angular dashboard
-    participant API as Orchestrator
-    participant DB as PostgreSQL
-    participant GH as GitHub REST API
-    participant MCP as MCP inspector
-    participant AI as Ollama / Anthropic
+    participant UI as Dashboard (HTTPS)
+    participant API as Orchestrator (Render)
+    participant DB as Managed PostgreSQL
+    participant GH as GitHub API
+    participant MCP as MCP inspector (Render)
+    participant AI as Gemini / Anthropic
 
-    Reviewer->>UI: Submit GitHub PR URL
+    Reviewer->>UI: Submit public PR URL
     UI->>API: POST /api/reviews
-    API->>API: Validate HTTPS github.com PR URL
-    API->>DB: Save review as PENDING
+    API->>API: Validate GitHub PR URL
+    API->>DB: Save PENDING review
     API-->>UI: 202 Accepted + review ID
-    API-->>API: Start asynchronous review
     API->>DB: Set IN_PROGRESS
-    API->>GH: Fetch PR metadata and changed files
-    GH-->>API: Title, head SHA, diff list
-    API->>GH: Fetch selected changed Java sources
-    GH-->>API: Java source at PR head
-    loop Each fetched Java file
+    API->>GH: Fetch metadata, changed files, selected sources
+    GH-->>API: PR data and source
+    loop Selected Java files
         API->>MCP: inspect_java_class_ast
         MCP-->>API: AST report and deterministic findings
     end
     API->>AI: Review prompt with PR context and AST results
-    AI-->>API: Structured summary, findings, test drafts
-    opt Generated test syntax validation tool is invoked
+    AI-->>API: Summary, findings, and test drafts
+    opt Syntax validation requested by model
         AI->>MCP: validate_junit5_test_syntax
         MCP-->>AI: Syntax result
     end
-    API->>DB: Persist findings and COMPLETED state
+    API->>DB: Persist findings and terminal state
     opt Comment posting enabled
         API->>GH: Post PR issue comment
     end
     loop While review is active
         UI->>API: GET /api/reviews/{id}
-        API->>DB: Read current review state
-        DB-->>API: State and results
+        API->>DB: Read current state
+        DB-->>API: Review state and results
         API-->>UI: Current review response
     end
 ```
 
-## Trust boundaries and data flow
+## Startup dependencies and cold starts
 
-- The dashboard communicates with the local orchestrator over HTTP during development. The API currently has no authentication.
-- Webhook requests cross an external trust boundary and are accepted only after HMAC-SHA256 signature verification.
-- PR source code and diffs are fetched from GitHub. They become model prompt content.
-- In the local profile, prompt content is sent to the configured Ollama endpoint. The cloud profile uses Google Gemini by default and can select Anthropic with `SPRING_AI_MODEL_CHAT`.
-- Review summaries, errors, generated test drafts, and findings are persisted in PostgreSQL.
-- Optional PR comment publishing crosses back into GitHub with the configured token.
+The MCP client initializes while the orchestrator's Spring context starts. The MCP service therefore needs to be reachable before the orchestrator can bind its web port. On free hosting, the MCP service may be asleep or still waking; an MCP initialization timeout can cause orchestrator startup to fail, after which Render reports that no application port was detected. Deploy and wait for the MCP service to become live before restarting the orchestrator. See the [runbook](RUNBOOK.md#orchestrator-fails-during-startup).
 
-## Runtime ports
+## Production settings
 
-| Service | Port | Notes |
-|---|---:|---|
-| Angular dashboard | 4200 | Development server |
-| Orchestrator | 8080 | REST and webhook routes |
-| MCP inspector | 8081 | Streamable HTTP MCP server |
-| PostgreSQL | 5432 | Local Compose database |
-| Redis | 6379 | Compose service; unused by current application |
-| Ollama | 11434 | Local model server |
+| Variable | Consumer | Purpose |
+|---|---|---|
+| `PORT` | Orchestrator and MCP | Render-assigned HTTP port |
+| `DATABASE_URL` | Orchestrator | PostgreSQL JDBC connection string |
+| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Orchestrator | Database authentication |
+| `MCP_SERVER_URL` | Orchestrator | HTTPS base URL for the MCP service |
+| `CORS_ALLOWED_ORIGINS` | Orchestrator | Exact frontend origin(s); comma-separated values supported |
+| `API_BASE_URL` | Dashboard build | Orchestrator HTTPS `/api/reviews` URL |
+| `GOOGLE_API_KEY` | Orchestrator | Gemini Developer API credential |
+| `GOOGLE_MODEL` | Orchestrator | Gemini model; defaults to `gemini-2.5-flash` |
+| `SPRING_AI_MODEL_CHAT` | Orchestrator | Cloud model provider; defaults to `google-genai` |
+| `GITHUB_TOKEN` | Orchestrator | GitHub API authentication and optional comment posting |
+| `GITHUB_WEBHOOK_SECRET` | Orchestrator | HMAC verification of GitHub webhook requests |
+| `GUARDRAIL_GITHUB_POSTCOMMENTS` | Orchestrator | Server-wide comment-posting default; false in Blueprint |
 
-These are local-development addresses and port defaults. The cloud Spring profile requires the deployed `PORT`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS` values and does not inherit local service URLs.
+Use the [operations runbook](RUNBOOK.md) for deployment steps and current Blueprint values.
 
-## Failure and latency behavior
+## Local development
 
-The review record is saved before model inference, and the dashboard polls persisted state. GitHub/API, MCP, parsing, or model exceptions are recorded as `FAILED` with an error message. Local model responses can take several minutes. At present, there is no dedicated bounded review executor or explicit Ollama request timeout; the MCP client's configured 60-second timeout applies only to MCP calls.
+Local-only ports and URLs belong to `application-local.yml`, Docker Compose, and the Angular development configuration. They are not production defaults. Follow [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) to run the services locally.
 
-## Deliberate design boundaries
+## Operational and security gaps
 
-- AST rules provide deterministic, explainable checks; the language model provides contextual suggestions.
-- The AST analyzer inspects a primary Java class and selected method/field patterns; it is not a full compiler or symbol-resolution engine.
-- Generated JUnit 5/Mockito text is a draft. Syntax validation is not compilation or execution.
-- Redis is reserved for a future queue/cache integration and is not part of the current review path.
+- No application authentication, authorization, tenant isolation, or rate limiting.
+- No production readiness/health endpoint or centralized metrics/tracing.
+- No versioned database migrations; Hibernate currently uses `ddl-auto: update`.
+- No durable job queue, bounded review executor, retry policy, or stale-review recovery.
+- Free hosting can sleep and create cold-start latency; MCP startup currently depends on a reachable MCP service.
+- The API accepts public requests and can incur model/GitHub costs or quota use; use only for controlled evaluation until access controls are implemented.
+- PR source code and diffs are sent to the configured cloud model provider in cloud mode; confirm data handling first.
+- Model output is probabilistic. Human review remains mandatory.

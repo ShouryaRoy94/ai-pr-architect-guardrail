@@ -1,72 +1,61 @@
 # AI PR Architect Guardrail
 
-An AI-assisted pull request review workbench that combines deterministic Java AST checks, Spring AI model reasoning, GitHub PR data, and an Angular dashboard.
+An AI-assisted pull request review service. It combines deterministic Java AST checks, Spring AI model reasoning, GitHub pull request data, PostgreSQL persistence, and an Angular dashboard.
 
-> **Project status:** Local-development prototype (`1.0.0-SNAPSHOT`). Findings and generated tests are suggestions for a human reviewer. This project is not a replacement for required code review, CI, or security testing.
+> **Deployment status:** The repository includes a Render Blueprint for a cloud deployment. The hosted stack is a deployable prototype, not a production-hardened review system. Findings and generated test drafts are suggestions for a human reviewer.
 
-## What it does
-
-- Accepts GitHub pull request URLs through the dashboard or `POST /api/reviews`.
-- Accepts signed GitHub `pull_request` webhooks at `POST /api/webhooks/github`.
-- Fetches live PR metadata, changed-file diffs, and a bounded number of changed Java source files from GitHub.
-- Uses the MCP code-inspector server for deterministic Java AST checks and makes a JUnit 5 syntax-validation tool available to the review agent.
-- Uses a Spring AI `ChatClient` with local Ollama inference or a cloud profile using Google Gemini by default (Anthropic is also selectable).
-- Stores review runs and findings in PostgreSQL.
-- Displays status, summaries, findings, suggested fixes, and generated test drafts in the Angular dashboard.
-
-## Working Screenshot
-
-![AI PR Architect Guardrail dashboard showing a completed review](docs/images/dashboard-working.png)
-
-The dashboard screenshot shows the completed `spring-projects/spring-petclinic` PR #2681 review.
-
-## Local development architecture
+## Production deployment architecture
 
 ```mermaid
 flowchart LR
-    GH[GitHub PR / webhook] --> API[PR review orchestrator<br/>Spring Boot :8080]
-    UI[Angular dashboard :4200] -->|REST| API
-    API -->|GitHub REST API| GH
-    API -->|MCP Streamable HTTP| MCP[Java code inspector<br/>Spring Boot :8081]
-    API -->|JPA| DB[(PostgreSQL :5432)]
-    API -->|Spring AI ChatClient| MODEL[Ollama local<br/>or Gemini / Anthropic cloud]
-    REDIS[(Redis :6379<br/>reserved / not currently used)] -.-> API
+    Reviewer[Reviewer browser] -->|HTTPS| UI[Angular static site<br/>Render]
+    UI -->|HTTPS REST<br/>API_BASE_URL| API[PR review orchestrator<br/>Render Web Service]
+    GitHub[GitHub PR / webhook] -->|Signed webhook<br/>optional| API
+    API -->|GitHub REST API| GitHub
+    API -->|Streamable HTTP MCP<br/>MCP_SERVER_URL| MCP[Java code inspector<br/>Render Web Service]
+    API -->|JDBC / TLS| DB[(Managed PostgreSQL<br/>configured externally)]
+    API -->|HTTPS| MODEL[Google Gemini<br/>Anthropic optional]
 ```
 
-The review pipeline and component responsibilities are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The design decisions and data/API contracts are in [docs/SDD.md](docs/SDD.md).
+The Render Blueprint defines the dashboard, orchestrator, and MCP server. PostgreSQL is external to the Blueprint and must be provided separately. The application reads provider credentials and service URLs from deployment environment variables; production profiles and builds do not use localhost fallbacks.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for runtime flows and trust boundaries, [docs/SETUP.md](docs/SETUP.md) for production deployment, [docs/RUNBOOK.md](docs/RUNBOOK.md) for operations and incident diagnosis, and [docs/LOCAL-DEVELOPMENT.md](docs/LOCAL-DEVELOPMENT.md) for local development.
+
+## What it does
+
+- Accepts GitHub PR URLs through the dashboard or `POST /api/reviews`.
+- Accepts signed GitHub `pull_request` webhooks at `POST /api/webhooks/github`.
+- Fetches PR metadata, changed-file diffs, and a bounded number of changed Java source files from GitHub.
+- Uses the MCP code inspector for deterministic Java AST analysis and JUnit 5 syntax validation.
+- Uses Google Gemini (`gemini-2.5-flash`) by default in the cloud profile; Anthropic is selectable. Local development can use Ollama (`qwen2.5-coder:14b`).
+- Persists review lifecycle state, summaries, and findings in PostgreSQL.
+- Displays review status and findings in the Angular dashboard.
+
+## Screenshot
+
+![AI PR Architect Guardrail dashboard showing a completed review](docs/images/dashboard-working.png)
+
+The screenshot shows a completed review of the public `spring-projects/spring-petclinic` PR #2681.
 
 ## Technology
 
 - Java 21, Gradle 8.14 wrapper, Groovy DSL
 - Spring Boot 4.2.0, Spring AI 2.1.0
 - JavaParser 3.28.2
-- PostgreSQL 16; Redis 7 is included in Compose but is not currently used by the application
+- PostgreSQL 16; Redis is present in local Compose but is not used by the application
 - Angular 19
-- Local model profile: Ollama `qwen2.5-coder:14b`
-- Cloud profile default: Google Gemini `gemini-2.5-flash`; optional Anthropic `claude-sonnet-4-6`
+- Cloud model default: Google Gemini `gemini-2.5-flash`; Anthropic is optional
+- Local model option: Ollama `qwen2.5-coder:14b`
 
-## Get started
+## Render deployment
 
-Follow [docs/SETUP.md](docs/SETUP.md) for a clean-clone setup, environment configuration, service startup, and a first PR review.
+1. For a fresh deployment, connect the repository to Render and create services from the root [`render.yaml`](render.yaml). If API/MCP services already exist, configure or sync those services instead of creating duplicates.
+2. Provide an external PostgreSQL database and set `DATABASE_URL`, `DATABASE_USERNAME`, and `DATABASE_PASSWORD` on the orchestrator.
+3. Enter the required secrets in Render: `GOOGLE_API_KEY`, `GITHUB_TOKEN`, and `GITHUB_WEBHOOK_SECRET`.
+4. Confirm Render's service URL variables and dashboard origin: `MCP_SERVER_URL`, `API_BASE_URL`, and `CORS_ALLOWED_ORIGINS`.
+5. Deploy the MCP service before the orchestrator. The orchestrator initializes its MCP client during startup, so the MCP endpoint must be reachable.
 
-At a glance, you need JDK 21, Docker Compose, Node.js/npm, and either Ollama or a Google Gemini API key:
-
-```powershell
-docker compose up -d postgres
-ollama pull qwen2.5-coder:14b
-.\gradlew.bat :mcp-code-inspector-server:bootRun
-.\gradlew.bat :pr-review-orchestrator:bootRun
-```
-
-Start the dashboard in another terminal:
-
-```powershell
-Set-Location .\review-dashboard-ui
-npm ci
-npm start
-```
-
-Open <http://localhost:4200>. The orchestrator uses the `local` profile by default.
+`sync: false` in the Blueprint means Render prompts for a value; it does not set the environment variable to the literal string `false`. The frontend production build fails if `API_BASE_URL` is missing. Details and troubleshooting steps are in the [deployment runbook](docs/RUNBOOK.md#render-deployment).
 
 ## API overview
 
@@ -77,45 +66,53 @@ Open <http://localhost:4200>. The orchestrator uses the `local` profile by defau
 | `GET` | `/api/reviews/{id}` | Retrieve a review and its findings |
 | `POST` | `/api/webhooks/github` | Receive a signed GitHub `pull_request` webhook |
 
-Review states are `PENDING`, `IN_PROGRESS`, `COMPLETED`, and `FAILED`. The dashboard polls active reviews and displays persisted failure messages. See [docs/SDD.md](docs/SDD.md#5-api-contracts) for request and response details.
+Review states are `PENDING`, `IN_PROGRESS`, `COMPLETED`, and `FAILED`.
 
-## Render deployment
+## Review state
 
-The root `render.yaml` Blueprint defines the MCP server, orchestrator, and Angular static site. The production dashboard build requires `API_BASE_URL`; the Blueprint supplies it from the orchestrator service URL. The cloud profile also requires Render's `PORT`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS` settings and has no localhost fallbacks. If the dashboard hostname differs from the Blueprint's configured origin, update `CORS_ALLOWED_ORIGINS` on the API service. See [docs/RUNBOOK.md](docs/RUNBOOK.md#render-blueprint) for setup and environment variables.
+| State | Meaning |
+|---|---|
+| `PENDING` | Accepted and awaiting processing |
+| `IN_PROGRESS` | GitHub fetch, MCP inspection, or model review is underway |
+| `COMPLETED` | Summary and findings were persisted |
+| `FAILED` | Processing failed; inspect the persisted error and service logs |
+
+The dashboard polls active reviews and displays persisted failure messages. Review processing continues asynchronously after the initial `202 Accepted` response.
 
 ## Important limitations
 
-- The MCP analyzer performs AST/syntax-oriented checks; it does not compile or execute reviewed code, resolve all symbols, or prove correctness.
-- Generated test drafts are syntax-validated when the agent uses the available MCP tool, but are not compiled or run by the review workflow.
-- LLM findings can be incomplete or incorrect. Review all findings and suggested changes manually.
-- Local inference can take several minutes, especially on CPU-only hardware or during first model load. Do not treat a slow `IN_PROGRESS` status alone as a failure.
-- The application has no user authentication or authorization. CORS only controls browser origins and is not authentication; do not expose the API publicly without adding access controls.
-- PostgreSQL schema management uses Hibernate `ddl-auto: update`; a production deployment should use controlled database migrations.
-- GitHub comment posting is disabled by default. Enabling it requires a token with appropriate write permission.
+- The API has no user authentication or authorization. CORS is not an access-control mechanism. Do not expose it to untrusted users without adding authentication and authorization.
+- The cloud deployment processes PR source and diffs with the configured model provider. Obtain data-handling approval before sending private or sensitive code.
+- GitHub comment posting is disabled by default. Keep it disabled unless the token and deployment are intentionally authorized to write comments.
+- Hibernate `ddl-auto: update` is still used; production deployments should move to versioned database migrations and a controlled schema strategy.
+- There is no dedicated health/readiness endpoint, retry queue, stale-review recovery, or bounded model concurrency policy.
+- Render free services can sleep. The first request may incur cold-start latency, and an unavailable/sleeping MCP service can prevent the orchestrator from starting.
+- Deterministic analysis is limited to selected Java AST patterns. Generated test drafts are syntax-checked only when the agent uses the tool; they are not compiled or executed.
 
-Further operational and security guidance is in [docs/RUNBOOK.md](docs/RUNBOOK.md).
+This deployment is appropriate for controlled evaluation with public, non-sensitive repositories—not as a replacement for required code review, CI, SAST/DAST, or merge protection.
 
-## Repository layout
+## Repo layout
 
 ```text
 ai-pr-architect-guardrail/
-├── LICENSE
-├── mcp-code-inspector-server/   # MCP tools and Java AST analysis
-├── pr-review-orchestrator/      # Webhooks, REST API, GitHub client, AI, persistence
-├── review-dashboard-ui/         # Angular 19 UI
+├── mcp-code-inspector-server/   # Java AST analysis and MCP tools
+├── pr-review-orchestrator/      # REST API, webhooks, model, persistence
+├── review-dashboard-ui/         # Angular 19 dashboard
 ├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── images/
-│   │   └── dashboard-working.png
-│   ├── RUNBOOK.md
-│   ├── SETUP.md
-│   └── SDD.md
-├── docker-compose.yml
+│   ├── ARCHITECTURE.md          # Production deployment topology and flows
+│   ├── LOCAL-DEVELOPMENT.md     # Local workstation setup
+│   ├── RUNBOOK.md               # Production operations and troubleshooting
+│   ├── SETUP.md                 # Render deployment setup
+│   └── SDD.md                   # Solution design and API contracts
+├── render.yaml                  # Render Blueprint
+├── docker-compose.yml           # Local infrastructure
 ├── settings.gradle
 └── build.gradle
 ```
 
-## Contributing and validation
+## Local development and validation
+
+For a local environment with Java 21, Docker Compose, Node.js/npm, PostgreSQL, and Ollama or a model-provider key, follow [docs/LOCAL-DEVELOPMENT.md](docs/LOCAL-DEVELOPMENT.md).
 
 ```powershell
 .\gradlew.bat test
@@ -125,10 +122,8 @@ npm run build
 npm test
 ```
 
-For a production frontend build, set `API_BASE_URL` to the deployed orchestrator's HTTPS `/api/reviews` URL and run `npm run build:production`. The production build fails if the URL is missing.
-
-`npm test` requires a Chrome/Chromium installation available to Karma. See [docs/SETUP.md](docs/SETUP.md#6-build-and-test) for details.
+For a production Angular build, set `API_BASE_URL` to the deployed orchestrator's HTTPS `/api/reviews` URL and use `npm run build:production`.
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).

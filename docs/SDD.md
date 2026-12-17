@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | System | AI PR Architect Guardrail |
-| Status | Implemented local-development prototype |
+| Status | Prototype; Render Blueprint defines the cloud deployment topology |
 | Version | `1.0.0-SNAPSHOT` |
 | Runtime baseline | Java 21, Spring Boot 4.2.0, Spring AI 2.1.0, Gradle 8.14 |
 | Client | Angular 19 |
@@ -30,7 +30,7 @@ The system accepts GitHub pull requests, obtains live PR data, applies determini
 - Replacing human code review, CI, SAST/DAST, or merge protection.
 - Compiling or executing generated tests.
 - General multi-language AST analysis; deterministic inspection currently targets Java.
-- User accounts, authorization, multi-tenant isolation, hosted deployment, and production-grade secrets management.
+- User accounts, authorization, multi-tenant isolation, and production-grade operational controls.
 - Redis-backed queues or cache behavior; Redis is provisioned in Compose but not used by the current application.
 
 ## 2. Requirements
@@ -52,13 +52,13 @@ The system accepts GitHub pull requests, obtains live PR data, applies determini
 - Reject invalid PR URLs and invalid webhook signatures.
 - Avoid persisting review progress only in process memory; store status and results in PostgreSQL.
 - Keep credentials in process environment variables rather than source-controlled configuration.
-- Keep the dashboard and unauthenticated REST API local unless authentication and deployment protections are added.
+- Keep secrets in the deployment platform and restrict evaluation to intended repositories. The API has no user authentication or authorization and is not suitable for untrusted users.
 
 ## 3. System context and component design
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram and end-to-end sequence.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the deployed topology, trust boundaries, and end-to-end sequence.
 
-### 3.1 `pr-review-orchestrator` — port 8080
+### 3.1 `pr-review-orchestrator` — Render web service
 
 Responsibilities:
 
@@ -69,7 +69,9 @@ Responsibilities:
 - Spring AI `ChatClient` setup, MCP tool callbacks, and structured result mapping.
 - PostgreSQL entities and repositories.
 
-### 3.2 `mcp-code-inspector-server` — port 8081
+Render assigns the HTTP port through `PORT`. The local-development profile uses port `8080`.
+
+### 3.2 `mcp-code-inspector-server` — Render web service
 
 Exposes synchronous Streamable HTTP MCP tools:
 
@@ -78,15 +80,18 @@ Exposes synchronous Streamable HTTP MCP tools:
 
 The analyzer is AST-based and rule-driven; it does not compile source or resolve all symbol relationships.
 
-### 3.3 `review-dashboard-ui` — port 4200
+The orchestrator connects to its Streamable HTTP endpoint using `MCP_SERVER_URL`. The local-development profile uses port `8081`.
 
-Angular 19 single-page application. It submits PR URLs, retrieves review data, polls a selected review while active, filters findings by severity, and offers copy actions for suggested fixes and generated test drafts.
+### 3.3 `review-dashboard-ui` — Render static site
+
+Angular 19 single-page application delivered over HTTPS. Its production build requires `API_BASE_URL`, which identifies the orchestrator's HTTPS `/api/reviews` endpoint. It submits PR URLs, retrieves review data, polls a selected review while active, filters findings by severity, and offers copy actions for suggested fixes and generated test drafts. Local development uses port `4200`.
 
 ### 3.4 External systems
 
 - GitHub REST API for PR metadata, changed files, file contents, and optionally issue comments.
-- Ollama over HTTP for local model inference, or Anthropic via the cloud Spring profile.
-- PostgreSQL for durable review and finding records.
+- Ollama over HTTP for local model inference, or Google Gemini by default (Anthropic selectable) through the cloud Spring profile.
+- Externally provisioned PostgreSQL for durable review and finding records; the Render Blueprint does not create a database.
+- Render for static hosting and Java web services.
 - Redis container for future use; no application integration currently exists.
 
 ## 4. Processing design
@@ -193,11 +198,12 @@ The following localhost addresses and port values describe local development onl
 
 | Setting | Default/source | Purpose |
 |---|---|---|
-| Orchestrator port | `8080` | REST API and webhook |
-| MCP server port | `8081` | Streamable HTTP MCP tools |
-| PostgreSQL | `localhost:5432` | Persistent review data |
-| Ollama | `localhost:11434` | Local chat model |
-| Dashboard | `localhost:4200` | Angular development server |
+| `PORT` | Render-provided in cloud deployment | HTTP listener port |
+| `DATABASE_URL` | Required in cloud profile | PostgreSQL JDBC connection string |
+| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Required in cloud profile | Database authentication |
+| `MCP_SERVER_URL` | Required in cloud profile | MCP service HTTPS base URL |
+| `CORS_ALLOWED_ORIGINS` | Required in cloud profile | Dashboard browser origin(s), comma-separated |
+| `API_BASE_URL` | Required for production dashboard build | Orchestrator HTTPS `/api/reviews` endpoint |
 | `GITHUB_TOKEN` | Optional environment variable | Authenticated GitHub API access and optional comment posting |
 | `GITHUB_WEBHOOK_SECRET` | Empty by default | Required for valid signed webhooks |
 | `GOOGLE_API_KEY` | Required for default cloud provider | Gemini Developer API authentication |
@@ -205,7 +211,7 @@ The following localhost addresses and port values describe local development onl
 | `SPRING_AI_MODEL_CHAT` | `google-genai` in cloud profile | Selects `google-genai` or `anthropic` |
 | `ANTHROPIC_API_KEY` | Required when selecting `anthropic` | Anthropic authentication |
 
-The Spring AI MCP client request timeout is configured as 60 seconds. This is separate from the model's HTTP request behavior.
+Local development uses PostgreSQL at `localhost:5432`, Ollama at `localhost:11434`, dashboard port `4200`, orchestrator port `8080`, and MCP port `8081`. The Spring AI MCP client request timeout is configured as 60 seconds; its initialization also requires the MCP service to be reachable during orchestrator startup. This is separate from the model's HTTP request behavior.
 
 ## 9. Security, privacy, and operational considerations
 
@@ -214,7 +220,7 @@ The Spring AI MCP client request timeout is configured as 60 seconds. This is se
 - GitHub API calls include an explicit User-Agent and GitHub API version header.
 - A GitHub token should be fine-grained and limited to the required repositories and permissions.
 - Local profile sends model prompts to the configured Ollama endpoint. Cloud profile sends PR-derived prompt content to Google Gemini by default, or Anthropic when selected; confirm data-handling approval first.
-- The application has no authentication/authorization layer. Do not expose its REST endpoints publicly.
+- The application has no authentication/authorization layer. A deployed HTTPS endpoint and CORS policy do not make it safe for untrusted users.
 - Local database credentials in Compose are development-only.
 - Comment posting mutates GitHub PR discussions and is disabled by default.
 - Review data includes source-derived findings and may include generated code; apply the same retention/access controls as the source repository.
@@ -233,7 +239,7 @@ npm run build
 npm test
 ```
 
-Runtime validation requires PostgreSQL, the MCP server, the configured model provider, and the orchestrator to be available. Follow [SETUP.md](SETUP.md) and [RUNBOOK.md](RUNBOOK.md).
+Runtime validation requires PostgreSQL, the MCP server, the configured model provider, and the orchestrator to be available. Follow [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) for local validation and [SETUP.md](SETUP.md) / [RUNBOOK.md](RUNBOOK.md) for cloud deployment.
 
 ## 11. Known limitations and next design steps
 

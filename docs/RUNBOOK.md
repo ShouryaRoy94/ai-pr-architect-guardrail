@@ -1,156 +1,142 @@
-# Operations Runbook
+# Production Operations Runbook
 
-This runbook covers local development and diagnosis. The current application is not hardened for public production deployment.
+This runbook covers the Render deployment represented by the root `render.yaml` Blueprint. This is a deployed prototype, not a production-hardened service: there is no user authentication or authorization, and public endpoints can consume GitHub/model quotas. Use controlled evaluation repositories only.
 
-## Start-up order
+## Production topology
 
-1. Start PostgreSQL:
-   ```powershell
-   docker compose up -d postgres
-   docker compose ps
-   ```
-2. Start Ollama and confirm the configured model is available, or prepare the cloud profile.
-3. Start the MCP server on port `8081`.
-4. Start the orchestrator on port `8080`.
-5. Start the Angular dashboard on port `4200`.
+- **Static dashboard:** Render static site, served over HTTPS.
+- **Orchestrator API:** Render Java web service, reads/writes review state in externally provisioned PostgreSQL, calls GitHub and the configured cloud model provider.
+- **MCP code inspector:** Separate Render Java web service reached by the orchestrator using Streamable HTTP.
+- **PostgreSQL:** Provisioned outside the Blueprint (for example, a managed PostgreSQL provider); the operator owns retention, backups, and access controls.
+- **Model provider:** Google Gemini by default; Anthropic is selectable.
 
-Start the MCP server before the orchestrator because the MCP client connects during orchestrator startup.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for diagrams and trust boundaries, and [SETUP.md](SETUP.md) for deployment steps. Local-only commands and localhost URLs are in [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md).
 
-See [SETUP.md](SETUP.md) for full clean-machine instructions.
+## Deployment configuration
 
-## Review lifecycle
+### Orchestrator service
 
-| Status | Meaning |
+Confirm these environment variables in Render:
+
+| Variable | Requirement |
 |---|---|
-| `PENDING` | Accepted and awaiting processing |
-| `IN_PROGRESS` | GitHub fetch, MCP inspection, or model review is underway |
-| `COMPLETED` | Summary and findings were persisted |
-| `FAILED` | Processing failed; inspect `errorMessage` and service logs |
+| `SPRING_PROFILES_ACTIVE` | `cloud` |
+| `PORT` | Render-provided web service port |
+| `DATABASE_URL` | PostgreSQL JDBC URL (`jdbc:postgresql://...`) |
+| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Credentials for that database |
+| `MCP_SERVER_URL` | HTTPS base URL for the MCP Render service |
+| `CORS_ALLOWED_ORIGINS` | Exact dashboard origin(s); comma-separated values supported |
+| `SPRING_AI_MODEL_CHAT` | `google-genai` by default; use `anthropic` only with its key |
+| `GOOGLE_API_KEY` | Required for Gemini |
+| `GOOGLE_MODEL` | Defaults to `gemini-2.5-flash` |
+| `GITHUB_TOKEN` | Recommended for GitHub API rate limits and private repository access |
+| `GITHUB_WEBHOOK_SECRET` | Required for signed webhook requests |
+| `GUARDRAIL_GITHUB_POSTCOMMENTS` | Keep `false` unless comment posting is authorized |
 
-Long `IN_PROGRESS` periods are possible with local model inference. The 14B model may take several minutes on CPU, and initial model loading adds latency. The UI polling interval does not control or accelerate backend work.
+### Static dashboard
 
-## Useful checks
+The Render Blueprint uses root directory `review-dashboard-ui`, build command `npm ci && npm run build:production`, and publish directory `dist/review-dashboard-ui/browser`. It injects `API_BASE_URL` from the orchestrator service URL. The production build fails if `API_BASE_URL` is missing and emits no localhost fallback.
 
-### Container and database
+### Secret handling
 
-```powershell
-docker compose ps
-docker exec guardrail-postgres pg_isready -U guardrail -d pr_guardrail
-docker exec guardrail-postgres psql -U guardrail -d pr_guardrail -c "SELECT id, repo_full_name, pr_number, status, error_message, created_at, completed_at FROM pr_reviews ORDER BY id DESC LIMIT 10;"
+In `render.yaml`, `sync: false` asks Render to prompt for an environment-specific value. It does not set the value to the literal string `"false"`. Enter secrets in Render's environment UI and never commit them.
+
+The Blueprint's default CORS origin is `https://ai-pr-architect-guardrail-ui.onrender.com`. If the actual static-site host or custom domain differs, update `CORS_ALLOWED_ORIGINS` on the orchestrator to the exact origin (scheme + host, no trailing slash) and redeploy. For example:
+
+```text
+https://your-dashboard.onrender.com
 ```
 
-### Ollama
+Comma-separated additional origins are supported, for example:
 
-```powershell
-ollama list
-ollama ps
-Invoke-RestMethod http://localhost:11434/api/tags
+```text
+https://your-dashboard.onrender.com,https://preview.example.com
 ```
 
-If a test prompt takes a long time, check CPU/RAM/GPU usage and the Ollama process output. Local inference time depends heavily on model size, quantization, available memory, hardware acceleration, and prompt size.
+Only add origins that should be allowed to make browser requests. CORS is not authentication.
 
-### HTTP API
+## Deploy and startup order
+
+1. Ensure the MCP service is deployed first. Wait until Render shows it is live and its application logs confirm Spring started.
+2. Deploy or restart the orchestrator only after the MCP endpoint is available.
+3. Deploy the Angular static site.
+4. Confirm service URLs, required environment variables, and CORS origin.
+5. Submit a public, non-sensitive PR as a smoke test. Keep comment posting disabled.
+
+The orchestrator initializes its MCP client during Spring startup. A sleeping/unavailable MCP service can make client initialization time out before the API binds the Render `PORT`. In this case Render may report **“No open ports detected”** and restart the orchestrator. Check MCP service state/logs and `MCP_SERVER_URL` before restarting the orchestrator again. Free service cold starts may exceed the MCP client's startup timeout.
+
+## Smoke checks
+
+There is no dedicated health/readiness endpoint yet. A successful response from an application API route is more useful than a port-open check alone.
+
+From PowerShell, check that the orchestrator responds:
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:8080/api/reviews"
-Invoke-RestMethod -Uri "http://localhost:8080/api/reviews/<review-id>"
+$apiBase = "https://<orchestrator-host>.onrender.com"
+Invoke-RestMethod -Uri "$apiBase/api/reviews"
 ```
 
-The current application does not expose a dedicated health/readiness endpoint. A successful response from the API routes is a stronger check than merely seeing a port open.
+An empty array is a valid response when no reviews exist. An HTTP error still confirms an HTTP server may be responding, but investigate the status and service logs.
 
-## Common failures
+For browser/CORS issues:
 
-### Review returns `FAILED` before model review
+1. Confirm `API_BASE_URL` in the static service targets `https://<orchestrator-host>.onrender.com/api/reviews`.
+2. Confirm `CORS_ALLOWED_ORIGINS` exactly matches the dashboard origin, including `https://` and excluding any path or trailing slash.
+3. In browser developer tools, inspect the failed request's `Origin`, URL, and preflight response.
+4. Redeploy/restart the orchestrator after changing its environment.
 
-- Confirm the PR URL is HTTPS and uses `github.com`.
-- Confirm the repository and PR are accessible to the configured GitHub token.
-- Check GitHub rate-limit/permission errors in orchestrator logs.
-- Verify the PR still exists and is not from an inaccessible private repository.
+For a review that does not complete:
+
+1. Inspect the returned review ID and poll `GET /api/reviews/{id}`.
+2. Read the persisted status and `errorMessage`.
+3. Check orchestrator logs for GitHub, MCP, database, or model-provider failures.
+4. Confirm the MCP service is reachable and the provider key has quota/access.
+5. Check the PostgreSQL provider's connection limits, TLS requirements, and availability.
+
+## Incident diagnosis
+
+### Orchestrator fails to start / Render detects no port
+
+- Confirm `PORT` exists in the Render service environment (Render normally injects it).
+- Confirm required cloud-profile values are present: `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS`.
+- If the deepest cause is a 20-second MCP/client initialization timeout, verify the MCP service is live and the URL is its HTTPS base host. Spring AI uses the Streamable HTTP endpoint `/mcp` by default.
+- Wait for a sleeping MCP service to wake, verify its Spring startup logs, then restart the orchestrator.
+- If MCP is live and the failure persists, capture the first `ERROR` / `Application run failed` lines as well as the final `Caused by` lines. A stack-trace tail alone may not include the top-level bean or connection failure.
+- If the exception names the datasource instead, verify that `DATABASE_URL` is a JDBC URL, credentials match, and the database accepts TLS/network connections from Render.
+
+### Review ends in `FAILED`
+
+- Inspect the persisted `errorMessage` and orchestrator logs.
+- Check that the submitted URL is an accessible GitHub pull request.
+- Verify GitHub token permissions and rate limits.
+- Verify the selected model key/provider and current quota.
+- Check MCP logs if source inspection or test-syntax validation failed.
 
 ### Review remains `IN_PROGRESS`
 
-- Query the review record and inspect orchestrator logs.
-- Confirm Ollama is responding and the configured model is loaded, or verify cloud credentials/provider availability.
-- Check whether the MCP server is reachable on port `8081`.
-- Local generation can be slow. The current application has no explicit Ollama request timeout or stale-review recovery. A process restart interrupts in-flight jobs and can leave their persisted statuses stale; understand this before restarting.
-
-### Orchestrator fails while starting
-
-- Ensure PostgreSQL is healthy.
-- Start the MCP service first and confirm it is listening on `8081`.
-- Verify the selected model profile and required API key.
-- Inspect the first startup exception in the orchestrator logs rather than repeatedly restarting.
+The worker performs review asynchronously, but there is no durable work queue or stale-run recovery. Check service restarts and logs before retrying. Do not assume a process restart will resume an in-flight review.
 
 ### GitHub webhook returns `401`
 
-- Ensure `GITHUB_WEBHOOK_SECRET` is set in the orchestrator process environment.
-- Confirm the webhook is configured with the exact same secret.
-- Verify `X-Hub-Signature-256` is present and the webhook body has not been modified by a proxy.
+- Confirm the webhook uses the same `GITHUB_WEBHOOK_SECRET` as the orchestrator.
+- Ensure `X-Hub-Signature-256` is present and the request body is not rewritten by a proxy.
+- Direct dashboard submission does not use the webhook secret.
 
 ### GitHub comment posting fails
 
-- Comment posting is disabled by default.
-- If enabled, verify the token has the required write permission for issue/PR comments.
-- Use `postComments: false` to disable posting for a specific direct submission.
-- The review processing path also records comment-posting errors; findings may have been persisted before a run becomes `FAILED`.
+Comment posting mutates GitHub and is disabled by default. If explicitly enabled, check the token has write permission to create PR issue comments. A posting failure can occur after findings were persisted, so inspect the stored record before retrying.
 
-### Dashboard cannot reach the API
+## Data retention, security, and limitations
 
-- Confirm the orchestrator is listening on port `8080`.
-- The local dashboard defaults to `http://localhost:8080/api/reviews`; deployed builds use `API_BASE_URL`.
-- Set the orchestrator's `CORS_ALLOWED_ORIGINS` to the exact dashboard origin, without a trailing slash.
-- Confirm `MCP_SERVER_URL` points to the MCP service and that both Render services are awake.
+- No application authentication, authorization, tenant isolation, or rate limiting is implemented. Do not use this deployment for untrusted or public users.
+- CORS does not protect API routes from scripts, command-line clients, or server-to-server requests.
+- PR source code and diffs are sent to Gemini by default (or Anthropic when selected); apply organizational data-handling rules.
+- The database uses Hibernate `ddl-auto: update`. Use versioned migrations and test restore procedures before production use.
+- Configure database backups, retention, access restrictions, and credential rotation with the chosen provider.
+- Free hosting may sleep when idle and can delay both API and MCP cold starts. Database free-tier retention/availability is provider-specific.
+- Generated test drafts are not compiled or executed by the review workflow. Model findings require human review.
+- There is no dedicated health endpoint, metrics/tracing, centralized log retention, durable queue, bounded review concurrency, retry policy, or stale-review recovery.
 
-## Render Blueprint
+## Local development
 
-The repository root's `render.yaml` defines free-tier Docker services for the MCP server and orchestrator, plus a static Angular site. The blueprint does not create a database: provide a persistent PostgreSQL service and set `DATABASE_URL` to a JDBC URL (`jdbc:postgresql://...`), along with `DATABASE_USERNAME` and `DATABASE_PASSWORD`. A free Render PostgreSQL instance may expire; confirm the selected provider's retention limits before using it for data you need to keep.
-
-When creating the Blueprint, enter `GOOGLE_API_KEY` and the GitHub values in Render's environment settings. `sync: false` in the Blueprint means Render prompts for the value; it does not set the secret to the string `false`. The cloud profile selects Google Gemini by default and requires `MCP_SERVER_URL` and `CORS_ALLOWED_ORIGINS` to be set explicitly; it has no localhost fallbacks. To use Anthropic instead, add `ANTHROPIC_API_KEY` and set `SPRING_AI_MODEL_CHAT=anthropic` on the API service. `API_BASE_URL` is wired to the orchestrator service URL, and the production frontend build fails if it is missing. The Blueprint currently names the dashboard `ai-pr-architect-guardrail-ui` and sets `CORS_ALLOWED_ORIGINS` to `https://ai-pr-architect-guardrail-ui.onrender.com`; if Render assigns a different hostname (or you create a static site manually with another name), update the API service's CORS value and redeploy it. Multiple origins can be comma-separated, for example `https://ai-pr-architect-guardrail-ui.onrender.com,http://localhost:4200`; use only deployed HTTPS origins in production.
-
-These public services do not add authentication. Use only public, non-sensitive test PRs; keep GitHub comment posting disabled unless you explicitly intend to grant write access. Free web services can sleep when idle, so the first review may take longer while services wake up.
-
-## Configuration and secrets
-
-Configuration is read from environment variables and Spring YAML profiles. A plain `.env` file is not automatically loaded by Spring Boot.
-
-| Variable / setting | Used for |
-|---|---|
-| `GITHUB_TOKEN` | GitHub REST API authentication and optional comment posting |
-| `GITHUB_WEBHOOK_SECRET` | HMAC verification for GitHub webhooks |
-| `GOOGLE_API_KEY` | Default Gemini cloud provider |
-| `GOOGLE_MODEL` | Gemini model; defaults to `gemini-2.5-flash` |
-| `SPRING_AI_MODEL_CHAT` | Cloud provider selection; defaults to `google-genai` |
-| `ANTHROPIC_API_KEY` | Required only when selecting Anthropic |
-| `PORT` | Required cloud-profile HTTP port; provided by Render |
-| `DATABASE_URL` | Required cloud-profile JDBC URL |
-| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Required cloud-profile database credentials |
-| `MCP_SERVER_URL` | Required cloud-profile MCP service URL |
-| `CORS_ALLOWED_ORIGINS` | Required browser origins; comma-separated list supported |
-| `API_BASE_URL` | Required production dashboard API URL; set for the static-site build |
-| `GUARDRAIL_GITHUB_POSTCOMMENTS` | Server-wide default for comment posting |
-| `spring.profiles.active=local` | Ollama profile; local is the default |
-| `spring.profiles.active=cloud` | Gemini by default; provider can be selected with `SPRING_AI_MODEL_CHAT` |
-
-Never paste credentials into source files, screenshots, issue trackers, or committed documentation. Before pushing, inspect `.env.example` and ensure it contains placeholders only. Rotate any real credential that may have been exposed.
-
-## Stop and data retention
-
-Stop Gradle/npm processes with `Ctrl+C`. Stop containers while preserving data:
-
-```powershell
-docker compose down
-```
-
-`docker compose down -v` deletes named volumes and permanently removes local database data. Use it only when that deletion is intended.
-
-## Before any shared or production deployment
-
-- Add authentication, authorization, and repository-level access controls.
-- Restrict network exposure and configure HTTPS.
-- Replace default database credentials and use a managed secrets mechanism.
-- Add schema migrations, backup/restore procedures, and retention controls.
-- Add Ollama/model request timeouts, bounded concurrency, queue/backpressure, retry policy, and stale-run recovery.
-- Add health/readiness endpoints, metrics, tracing, and centralized log retention.
-- Review model data handling and GitHub token permissions.
-- Validate generated tests in isolated CI; do not treat syntax validation as test execution.
-- Enable GitHub comments only after explicit authorization and permission review.
+For localhost ports, Docker Compose, Ollama commands, and local smoke tests, use [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md). Do not carry those local URLs or credentials into the cloud profile.

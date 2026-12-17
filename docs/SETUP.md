@@ -1,252 +1,98 @@
-# Local Setup Guide
+# Production Deployment Setup
 
-This guide covers a fresh checkout on Windows PowerShell, with notes for macOS/Linux. It starts the database, MCP server, orchestrator, and Angular dashboard for local development.
+This guide deploys the services defined by the repository-root `render.yaml` Blueprint. The production dashboard and backend use HTTPS service URLs and required environment configuration; local addresses are not used as production fallbacks.
+
+> **Before deployment:** This application has no user authentication or authorization. Deploy only for controlled evaluation with public, non-sensitive repositories. Do not treat it as a production service for untrusted users until the security and reliability gaps in [ARCHITECTURE.md](ARCHITECTURE.md#operational-and-security-gaps) are addressed.
 
 ## 1. Prerequisites
 
-Install and verify:
+- The repository is pushed to GitHub on the deployment branch (the Blueprint defaults to `main`).
+- A Render account can access the repository.
+- A PostgreSQL provider/database is available. The Blueprint does not create PostgreSQL; Render's free database retention may be limited, so use a provider and plan appropriate for the data-retention requirements.
+- A Google AI Studio API key is available. Anthropic can be used instead by changing the model provider setting.
+- GitHub credentials are prepared and scoped to the intended repositories.
 
-| Prerequisite | Version / purpose |
+## 2. Create the Render Blueprint
+
+1. For a fresh deployment, choose **New + → Blueprint** and connect this repository. If the orchestrator or MCP service already exists, do not create a duplicate; configure the existing service with the Blueprint values or create only the missing static site.
+2. Select the branch containing `render.yaml` and create the Blueprint.
+3. Enter the prompted secret values for the API service:
+   - `DATABASE_URL`: JDBC URL such as `jdbc:postgresql://<host>:5432/<database>` (include TLS options required by your provider).
+   - `DATABASE_USERNAME` and `DATABASE_PASSWORD`: credentials for that same database.
+   - `GOOGLE_API_KEY`: Google AI Studio / Gemini API key.
+   - `GITHUB_TOKEN`: least-privilege token with read access to the target repositories. Add write scope only if you intend to post PR comments.
+   - `GITHUB_WEBHOOK_SECRET`: long random value shared with the GitHub webhook configuration.
+4. Keep `GUARDRAIL_GITHUB_POSTCOMMENTS=false` unless comment posting is explicitly intended.
+
+In the Blueprint, `sync: false` means Render prompts for a value in the dashboard. It does not configure the secret to the literal value `"false"`.
+
+The Blueprint wires:
+
+- `MCP_SERVER_URL` to the MCP service's HTTPS host.
+- `API_BASE_URL` to the orchestrator's HTTPS `/api/reviews` endpoint.
+- `CORS_ALLOWED_ORIGINS` to the Blueprint dashboard's Render hostname.
+- The cloud Spring profile to Google Gemini by default (`gemini-2.5-flash`).
+
+Render's assigned service URL must match the dashboard's allowed origin. If you manually create a static site with another service name or use a custom domain, change the API service's `CORS_ALLOWED_ORIGINS` to that exact origin (scheme and host, no trailing slash) and redeploy the API.
+
+## 3. Confirm deployment environment
+
+On the **orchestrator** service, verify:
+
+| Variable | Expected value |
 |---|---|
-| Git | Clone the repository |
-| JDK | Java 21; required by the Gradle toolchain |
-| Docker Desktop or Docker Engine | Docker Compose for PostgreSQL (Redis is optional) |
-| Node.js and npm | Node.js 20.11+ recommended for Angular 19 |
-| Ollama **or** Google Gemini API access | Local model inference or cloud profile |
-| GitHub token (recommended) | Authenticated API rate limits and access to private repositories |
+| `SPRING_PROFILES_ACTIVE` | `cloud` |
+| `SPRING_AI_MODEL_CHAT` | `google-genai` (or `anthropic` if deliberately selected) |
+| `GOOGLE_MODEL` | `gemini-2.5-flash` unless a supported alternative is selected |
+| `DATABASE_URL` | Valid JDBC URL to the provisioned PostgreSQL database |
+| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Credentials for that database |
+| `GOOGLE_API_KEY` | Required when using `google-genai` |
+| `GITHUB_TOKEN` | Optional for public PR reads; recommended for rate limits/access |
+| `GITHUB_WEBHOOK_SECRET` | Required for signed webhook requests |
+| `MCP_SERVER_URL` | Reachable HTTPS base URL for the MCP Render service |
+| `CORS_ALLOWED_ORIGINS` | Exact deployed frontend origin; comma-separated origins are supported |
+| `GUARDRAIL_GITHUB_POSTCOMMENTS` | `false` unless comment posting is authorized |
 
-The Gradle wrapper is committed, so a separate Gradle installation is not required.
+On the **static site**, confirm:
 
-Check versions:
+| Setting | Value |
+|---|---|
+| Root directory | `review-dashboard-ui` |
+| Build command | `npm ci && npm run build:production` |
+| Publish directory | `dist/review-dashboard-ui/browser` |
+| `API_BASE_URL` | `https://<orchestrator-host>/api/reviews` |
 
-```powershell
-java -version
-docker --version
-docker compose version
-node --version
-npm --version
-```
+The production frontend build fails if `API_BASE_URL` is unset or is not HTTP(S). It does not embed a localhost fallback.
 
-## 2. Clone and configure
+## 4. Deploy in dependency order
 
-```powershell
-git clone https://github.com/<account>/ai-pr-architect-guardrail.git
-Set-Location .\ai-pr-architect-guardrail
-```
+The orchestrator initializes its MCP client during Spring startup, so the MCP endpoint must respond before the orchestrator can bind its web port.
 
-Replace `<account>` with the GitHub owner and repository URL after the project has been published.
+1. Deploy the MCP service. Wait for Render to show it is live and its logs show the Spring application started.
+2. Deploy or restart the orchestrator after MCP is available. Confirm startup completes and Render detects its configured `PORT`.
+3. Deploy the static site. Confirm the production build succeeds and the generated runtime configuration points at the deployed orchestrator.
 
-The application reads configuration from environment variables; Spring Boot does **not** automatically load `.env` files. Set variables in the same terminal from which you start the relevant service. Never commit real tokens or secrets.
+If Render reports **“No open ports detected”** for the orchestrator and its logs show a 20-second MCP/client initialization timeout, investigate `MCP_SERVER_URL` and the MCP service's live state before repeatedly restarting the orchestrator. On a free plan, a sleeping MCP service may not wake within the client's startup timeout. See [the runbook startup troubleshooting](RUNBOOK.md#orchestrator-fails-during-startup).
 
-### GitHub API access
+## 5. Configure optional GitHub webhook
 
-Public PRs may be readable without a token, subject to GitHub's unauthenticated rate limits. Set a token for more reliable access and private repositories:
+The direct dashboard flow does not require a GitHub webhook. To enable automatic PR event intake:
 
-```powershell
-$env:GITHUB_TOKEN = "<your-fine-grained-token>"
-```
+1. In the GitHub repository, create a webhook targeting `https://<orchestrator-host>/api/webhooks/github`.
+2. Set content type to `application/json`.
+3. Subscribe to `pull_request`.
+4. Enter the same `GITHUB_WEBHOOK_SECRET` configured on the orchestrator.
+5. Select the intended actions (`opened`, `synchronize`, and `reopened` are handled).
 
-Grant only the repository permissions required for the repositories you will review. Reading PR metadata/files requires pull-request read access. Posting comments additionally requires an appropriate issues or pull-requests write permission.
+## 6. Smoke test
 
-### Webhook signing secret
+1. Open the dashboard using its HTTPS Render URL.
+2. In browser developer tools, confirm review requests go to the deployed orchestrator, not localhost.
+3. Submit a public, non-sensitive GitHub PR URL.
+4. Confirm the response is accepted and the dashboard transitions through `PENDING` / `IN_PROGRESS` to `COMPLETED` or `FAILED`.
+5. Confirm the review and findings are persisted in the configured PostgreSQL database.
+6. If the browser reports a CORS error, set `CORS_ALLOWED_ORIGINS` to the exact UI origin and redeploy the orchestrator.
 
-Only required if you use the GitHub webhook endpoint. Choose a long, unique secret and configure the **same value** in the GitHub webhook settings and in the orchestrator process:
+Free instances can sleep while idle. The first request may take longer while services wake up. This project has no dedicated health endpoint, durable work queue, or stale-review recovery, so verify both Render service logs and the persisted review state.
 
-```powershell
-$env:GITHUB_WEBHOOK_SECRET = "<your-random-webhook-secret>"
-```
-
-Webhook requests are rejected when the secret is unset or the signature is invalid. The direct PR URL submission endpoint does not use this webhook secret.
-
-### Optional GitHub comments
-
-Comments are disabled by default. To enable the server-wide setting for one process:
-
-```powershell
-$env:GUARDRAIL_GITHUB_POSTCOMMENTS = "true"
-```
-
-The dashboard can also submit a per-review `postComments` override. Do not enable either option without a token that has write permission; comment publication changes the GitHub PR.
-
-## 3. Start PostgreSQL
-
-From the project root:
-
-```powershell
-docker compose up -d postgres
-docker compose ps
-```
-
-The default local database configuration expects PostgreSQL at `localhost:5432` with database `pr_guardrail`, user `guardrail`, and password `guardrail_local_pwd`. These values are for local development only. Change the Compose and Spring datasource configuration before using the stack outside a trusted local environment.
-
-Redis is also defined in Compose, but the current application does not connect to it. Start it only if you are experimenting with the reserved infrastructure:
-
-```powershell
-docker compose up -d redis
-```
-
-## 4. Choose an AI profile
-
-### Option A: Local Ollama (default)
-
-Install Ollama using its official installer, ensure its service is running, and pull the configured model:
-
-```powershell
-ollama pull qwen2.5-coder:14b
-ollama list
-Invoke-RestMethod http://localhost:11434/api/tags
-```
-
-Local model inference avoids sending review prompts to a hosted model, but GitHub API requests still go to GitHub. The 14B model can be slow on CPU-only machines, and the first request can take longer while the model loads. Wait for the model request to finish before submitting many PRs.
-
-The default profile is `local`; no profile argument is needed when starting the orchestrator.
-
-### Option B: Google Gemini cloud profile (default)
-
-Set the API key in the terminal that will start the orchestrator:
-
-```powershell
-$env:GOOGLE_API_KEY = "<your-google-ai-studio-api-key>"
-$env:PORT = "8080"
-$env:DATABASE_URL = "jdbc:postgresql://localhost:5432/pr_guardrail"
-$env:DATABASE_USERNAME = "guardrail"
-$env:DATABASE_PASSWORD = "local-development-password"
-$env:MCP_SERVER_URL = "http://localhost:8081"
-$env:CORS_ALLOWED_ORIGINS = "http://localhost:4200"
-```
-
-These database, MCP, and CORS values are only for running the cloud model profile against local services. The cloud profile requires `PORT`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS`; it does not fall back to localhost. Render supplies production values through the Blueprint. The cloud profile uses Gemini `gemini-2.5-flash` by default. Override the model with `GOOGLE_MODEL` if needed. The cloud profile sends PR-derived prompt content to the configured model provider; use it only when your organization's data-handling rules permit this.
-
-To select Anthropic instead, set both its API key and the chat provider before starting the cloud profile:
-
-```powershell
-$env:ANTHROPIC_API_KEY = "<your-anthropic-api-key>"
-$env:SPRING_AI_MODEL_CHAT = "anthropic"
-```
-
-## 5. Start the services
-
-Use separate terminals, all opened at the repository root.
-
-### Terminal 1: MCP code inspector
-
-Start this first because the orchestrator connects to it at startup:
-
-```powershell
-.\gradlew.bat :mcp-code-inspector-server:bootRun
-```
-
-Wait for Spring Boot to report that the service started on port `8081`.
-
-### Terminal 2: PR review orchestrator (local profile)
-
-```powershell
-.\gradlew.bat :pr-review-orchestrator:bootRun
-```
-
-The orchestrator uses port `8080`, connects to PostgreSQL on `5432`, MCP on `8081`, and (for local inference) Ollama on `11434`.
-
-### Terminal 2 alternative: cloud profile
-
-After setting `GOOGLE_API_KEY` in this terminal (or configuring Anthropic as described above):
-
-```powershell
-.\gradlew.bat :pr-review-orchestrator:bootRun --args="--spring.profiles.active=cloud"
-```
-
-The MCP code inspector remains required in either model profile.
-
-### Terminal 3: Angular dashboard
-
-```powershell
-Set-Location .\review-dashboard-ui
-npm ci
-npm start
-```
-
-Open <http://localhost:4200>. The dashboard calls the orchestrator at `http://localhost:8080`.
-
-## 6. Build and test
-
-From the repository root:
-
-```powershell
-.\gradlew.bat test
-```
-
-For the Angular app:
-
-```powershell
-Set-Location .\review-dashboard-ui
-npm ci
-npm run build
-npm test
-```
-
-The standard `build` command is for local development. For a production build, set `API_BASE_URL` to the deployed orchestrator's HTTPS `/api/reviews` URL and run:
-
-```powershell
-$env:API_BASE_URL = "https://<orchestrator-service>.onrender.com/api/reviews"
-npm run build:production
-```
-
-The production build fails if `API_BASE_URL` is unset, preventing a localhost URL from being embedded in the deployed dashboard. The Render Blueprint sets this variable for the static site automatically.
-
-The Angular test script uses ChromeHeadless through Karma and requires a compatible Chrome/Chromium installation.
-
-## 7. Submit a first review
-
-Paste a public GitHub PR URL into the dashboard and select **Submit PR**. The status should progress from `PENDING` to `IN_PROGRESS`, then `COMPLETED` or `FAILED`. Model inference is asynchronous and can take several minutes.
-
-The same flow can be started with PowerShell:
-
-```powershell
-$body = @{
-  prUrl = "https://github.com/spring-projects/spring-petclinic/pull/2681"
-  postComments = $false
-} | ConvertTo-Json
-
-Invoke-RestMethod `
-  -Method Post `
-  -Uri "http://localhost:8080/api/reviews" `
-  -ContentType "application/json" `
-  -Body $body
-```
-
-The endpoint returns `202 Accepted` with a review ID and current status. Query the run with:
-
-```powershell
-Invoke-RestMethod -Uri "http://localhost:8080/api/reviews"
-Invoke-RestMethod -Uri "http://localhost:8080/api/reviews/<review-id>"
-```
-
-## 8. Optional: configure GitHub webhooks
-
-1. Set `GITHUB_WEBHOOK_SECRET` in the orchestrator process environment.
-2. Configure a GitHub repository webhook to the reachable URL for `/api/webhooks/github`.
-3. Use `application/json` and subscribe to the `pull_request` event.
-4. Ensure the webhook secret matches the orchestrator value.
-5. For local development, expose the service only through a trusted development tunnel. Do not expose the unauthenticated application directly to the public internet.
-
-The webhook handler accepts `opened`, `synchronize`, and `reopened` pull-request actions. It validates `X-Hub-Signature-256` and deduplicates deliveries using `X-GitHub-Delivery`.
-
-## 9. Stop services and preserve data
-
-Stop each Gradle and npm process with `Ctrl+C`. Stop Compose containers from the project root:
-
-```powershell
-docker compose down
-```
-
-This keeps named database volumes. **Do not** use `docker compose down -v` unless you intend to permanently delete the local PostgreSQL and Redis data.
-
-## 10. Clean-clone checklist
-
-- JDK 21 and Docker Compose are installed.
-- PostgreSQL is healthy on port `5432`.
-- Ollama is responding with the configured model, or the cloud profile has a valid API key.
-- MCP server starts before the orchestrator.
-- Orchestrator starts with the intended profile and GitHub credentials.
-- Angular dashboard opens on port `4200`.
-- `.env.example` contains placeholders only; no real token or secret is committed.
-- Local-only database credentials are not reused in a shared or production environment.
+For ongoing operations, deployment troubleshooting, environment variable definitions, and limitations, see [RUNBOOK.md](RUNBOOK.md).
