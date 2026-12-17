@@ -14,7 +14,7 @@ flowchart LR
     API -->|GitHub REST API| GitHub
     API -->|Streamable HTTP MCP<br/>MCP_SERVER_URL| MCP[Java code inspector<br/>Render Web Service]
     API -->|JDBC / TLS| DB[(Managed PostgreSQL<br/>configured externally)]
-    API -->|HTTPS| MODEL[Google Gemini<br/>]
+    API -->|HTTPS| MODEL[Google Gemini]
 ```
 
 The Render Blueprint defines the dashboard, orchestrator, and MCP server. PostgreSQL is external to the Blueprint and must be provided separately. The application reads provider credentials and service URLs from deployment environment variables; production profiles and builds do not use localhost fallbacks.

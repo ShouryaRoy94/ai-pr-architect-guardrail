@@ -12,7 +12,7 @@ flowchart LR
     API -->|GitHub REST API| GH
     API -->|Streamable HTTP<br/>MCP_SERVER_URL| MCP[Java code inspector<br/>Render Web Service]
     API -->|JDBC / TLS<br/>DATABASE_URL| DB[(Managed PostgreSQL<br/>external provider)]
-    API -->|HTTPS<br/>API key authentication| LLM[Google Gemini<br/>Anthropic optional]
+    API -->|HTTPS<br/>API key authentication| LLM[Google Gemini]
 ```
 
 The Render Blueprint provisions the static dashboard and two Java web services. PostgreSQL is external and is not provisioned by `render.yaml`; the operator supplies a compatible database and credentials. Render assigns the web-service `PORT`. Service-to-service URLs and the dashboard API URL are configured through the Blueprint and environment variables.
