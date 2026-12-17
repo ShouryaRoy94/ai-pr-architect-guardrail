@@ -1,0 +1,45 @@
+services:
+  - type: web
+    name: ai-pr-architect-guardrail-mcp
+    runtime: docker
+    plan: free
+    dockerfilePath: ./mcp-code-inspector-server/Dockerfile
+    dockerContext: .
+
+  - type: web
+    name: ai-pr-architect-guardrail-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./pr-review-orchestrator/Dockerfile
+    dockerContext: .
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: cloud
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: GUARDRAIL_GITHUB_POSTCOMMENTS
+        value: "false"
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://ai-pr-architect-guardrail-ui.onrender.com"
+      - key: MCP_SERVER_URL
+        value: "https://${{ai-pr-architect-guardrail-mcp.host}}"
+
+  - type: web
+    name: ai-pr-architect-guardrail-ui
+    runtime: static
+    rootDir: review-dashboard-ui
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist/review-dashboard-ui/browser
+    envVars:
+      - key: API_BASE_URL
+        value: "https://${{ai-pr-architect-guardrail-api.host}}/api/reviews"

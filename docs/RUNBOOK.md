@@ -97,8 +97,17 @@ The current application does not expose a dedicated health/readiness endpoint. A
 ### Dashboard cannot reach the API
 
 - Confirm the orchestrator is listening on port `8080`.
-- The current dashboard uses the fixed API base URL `http://localhost:8080/api/reviews`.
-- The API's CORS configuration currently allows `http://localhost:4200`.
+- The local dashboard defaults to `http://localhost:8080/api/reviews`; deployed builds use `API_BASE_URL`.
+- Set the orchestrator's `CORS_ALLOWED_ORIGINS` to the exact dashboard origin, without a trailing slash.
+- Confirm `MCP_SERVER_URL` points to the MCP service and that both Render services are awake.
+
+## Render Blueprint
+
+The repository root's `render.yaml` defines free-tier Docker services for the MCP server and orchestrator, plus a static Angular site. The blueprint does not create a database: provide a persistent PostgreSQL service and set `DATABASE_URL` to a JDBC URL (`jdbc:postgresql://...`), along with `DATABASE_USERNAME` and `DATABASE_PASSWORD`. A free Render PostgreSQL instance may expire; confirm the selected provider's retention limits before using it for data you need to keep.
+
+When creating the Blueprint, enter `ANTHROPIC_API_KEY` and the GitHub values in Render's environment settings. `API_BASE_URL` is wired to the orchestrator service URL. The blueprint sets the default CORS origin to `https://ai-pr-architect-guardrail-ui.onrender.com`; if Render assigns the dashboard a different hostname, update `CORS_ALLOWED_ORIGINS` on the API service to match and redeploy it.
+
+These public services do not add authentication. Use only public, non-sensitive test PRs; keep GitHub comment posting disabled unless you explicitly intend to grant write access. Free web services can sleep when idle, so the first review may take longer while services wake up.
 
 ## Configuration and secrets
 

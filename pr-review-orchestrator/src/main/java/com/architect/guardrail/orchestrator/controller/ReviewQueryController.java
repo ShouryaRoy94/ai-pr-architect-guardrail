@@ -21,7 +21,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/reviews")
-@CrossOrigin(origins = "http://localhost:4200")
+@CrossOrigin(origins = "${guardrail.cors.allowed-origins:http://localhost:4200}")
 public class ReviewQueryController {
 
     private final ReviewRecordRepository repository;
