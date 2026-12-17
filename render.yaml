@@ -42,7 +42,7 @@ services:
     name: ai-pr-architect-guardrail-ui
     runtime: static
     rootDir: review-dashboard-ui
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci && npm run build:production
     staticPublishPath: dist/review-dashboard-ui/browser
     envVars:
       - key: API_BASE_URL

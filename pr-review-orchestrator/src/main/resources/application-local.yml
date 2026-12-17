@@ -1,7 +1,20 @@
+server:
+  port: 8080
+
 spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/pr_guardrail
+    username: guardrail
+    password: guardrail_local_pwd
   ai:
     model:
       chat: ollama
+    mcp:
+      client:
+        streamable-http:
+          connections:
+            code-inspector:
+              url: http://localhost:8081
     ollama:
       base-url: http://localhost:11434
       chat:
@@ -9,3 +22,7 @@ spring:
           model: qwen2.5-coder:14b
           temperature: 0.1
           num-ctx: 16384
+
+guardrail:
+  cors:
+    allowed-origins: http://localhost:4200

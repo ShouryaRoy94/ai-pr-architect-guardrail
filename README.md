@@ -20,7 +20,7 @@ An AI-assisted pull request review workbench that combines deterministic Java AS
 
 The dashboard screenshot shows the completed `spring-projects/spring-petclinic` PR #2681 review.
 
-## Architecture
+## Local development architecture
 
 ```mermaid
 flowchart LR
@@ -79,13 +79,17 @@ Open <http://localhost:4200>. The orchestrator uses the `local` profile by defau
 
 Review states are `PENDING`, `IN_PROGRESS`, `COMPLETED`, and `FAILED`. The dashboard polls active reviews and displays persisted failure messages. See [docs/SDD.md](docs/SDD.md#5-api-contracts) for request and response details.
 
+## Render deployment
+
+The root `render.yaml` Blueprint defines the MCP server, orchestrator, and Angular static site. The production dashboard build requires `API_BASE_URL`; the Blueprint supplies it from the orchestrator service URL. The cloud profile also requires Render's `PORT`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS` settings and has no localhost fallbacks. If the dashboard hostname differs from the Blueprint's configured origin, update `CORS_ALLOWED_ORIGINS` on the API service. See [docs/RUNBOOK.md](docs/RUNBOOK.md#render-blueprint) for setup and environment variables.
+
 ## Important limitations
 
 - The MCP analyzer performs AST/syntax-oriented checks; it does not compile or execute reviewed code, resolve all symbols, or prove correctness.
 - Generated test drafts are syntax-validated when the agent uses the available MCP tool, but are not compiled or run by the review workflow.
 - LLM findings can be incomplete or incorrect. Review all findings and suggested changes manually.
 - Local inference can take several minutes, especially on CPU-only hardware or during first model load. Do not treat a slow `IN_PROGRESS` status alone as a failure.
-- The application has no user authentication or authorization. Its CORS configuration is intended for the local dashboard. Do not expose it directly to the public internet.
+- The application has no user authentication or authorization. CORS only controls browser origins and is not authentication; do not expose the API publicly without adding access controls.
 - PostgreSQL schema management uses Hibernate `ddl-auto: update`; a production deployment should use controlled database migrations.
 - GitHub comment posting is disabled by default. Enabling it requires a token with appropriate write permission.
 
@@ -120,6 +124,8 @@ npm ci
 npm run build
 npm test
 ```
+
+For a production frontend build, set `API_BASE_URL` to the deployed orchestrator's HTTPS `/api/reviews` URL and run `npm run build:production`. The production build fails if the URL is missing.
 
 `npm test` requires a Chrome/Chromium installation available to Karma. See [docs/SETUP.md](docs/SETUP.md#6-build-and-test) for details.
 

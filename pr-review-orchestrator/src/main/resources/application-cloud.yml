@@ -1,5 +1,5 @@
 server:
-  port: ${PORT:8080}
+  port: ${PORT}
 
 spring:
   datasource:
@@ -18,7 +18,7 @@ spring:
         streamable-http:
           connections:
             code-inspector:
-              url: ${MCP_SERVER_URL:http://localhost:8081}
+              url: ${MCP_SERVER_URL}
     google:
       genai:
         api-key: ${GOOGLE_API_KEY:}
@@ -34,7 +34,7 @@ spring:
 
 guardrail:
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
   github:
     token: ${GITHUB_TOKEN:}
     webhook-secret: ${GITHUB_WEBHOOK_SECRET:}

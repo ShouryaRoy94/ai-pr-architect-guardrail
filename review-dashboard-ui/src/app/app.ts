@@ -67,7 +67,7 @@ export class App implements OnInit, OnDestroy {
       error: err => {
         this.error.set(
           err?.message
-          ?? 'Failed to load PR reviews from http://localhost:8080/api/reviews'
+          ?? 'Failed to load PR reviews from the configured API.'
         );
         this.loading.set(false);
       }

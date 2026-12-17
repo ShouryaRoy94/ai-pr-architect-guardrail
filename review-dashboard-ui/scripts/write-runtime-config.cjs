@@ -1,7 +1,18 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const apiBaseUrl = process.env.API_BASE_URL || 'http://localhost:8080/api/reviews';
+const configuredApiBaseUrl = process.env.API_BASE_URL;
+const requireApiUrl = process.argv.includes('--require-api-url');
+
+if (requireApiUrl && !configuredApiBaseUrl) {
+  throw new Error('API_BASE_URL is required for production builds.');
+}
+
+if (!configuredApiBaseUrl) {
+  process.exit(0);
+}
+
+const apiBaseUrl = configuredApiBaseUrl;
 const parsedUrl = new URL(apiBaseUrl);
 
 if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {

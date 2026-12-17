@@ -1,6 +1,6 @@
 # Architecture and Review Flow
 
-## System context
+## System context (local development)
 
 ```mermaid
 flowchart LR
@@ -101,6 +101,8 @@ sequenceDiagram
 | PostgreSQL | 5432 | Local Compose database |
 | Redis | 6379 | Compose service; unused by current application |
 | Ollama | 11434 | Local model server |
+
+These are local-development addresses and port defaults. The cloud Spring profile requires the deployed `PORT`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS` values and does not inherit local service URLs.
 
 ## Failure and latency behavior
 

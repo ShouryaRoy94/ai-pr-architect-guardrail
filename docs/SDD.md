@@ -189,6 +189,8 @@ The complexity metric counts selected AST decision constructs. These checks are 
 
 ## 8. Configuration and deployment assumptions
 
+The following localhost addresses and port values describe local development only. The cloud profile requires its service URLs and `PORT` from the deployment environment and has no localhost fallbacks. The production dashboard build requires `API_BASE_URL`.
+
 | Setting | Default/source | Purpose |
 |---|---|---|
 | Orchestrator port | `8080` | REST API and webhook |

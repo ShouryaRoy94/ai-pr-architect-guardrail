@@ -7,6 +7,9 @@ describe('App', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
+    window.__GUARDRAIL_CONFIG__ = {
+      apiBaseUrl: 'http://localhost:8080/api/reviews'
+    };
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [provideHttpClient(), provideHttpClientTesting()]

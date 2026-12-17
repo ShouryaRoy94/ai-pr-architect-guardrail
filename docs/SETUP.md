@@ -107,9 +107,15 @@ Set the API key in the terminal that will start the orchestrator:
 
 ```powershell
 $env:GOOGLE_API_KEY = "<your-google-ai-studio-api-key>"
+$env:PORT = "8080"
+$env:DATABASE_URL = "jdbc:postgresql://localhost:5432/pr_guardrail"
+$env:DATABASE_USERNAME = "guardrail"
+$env:DATABASE_PASSWORD = "local-development-password"
+$env:MCP_SERVER_URL = "http://localhost:8081"
+$env:CORS_ALLOWED_ORIGINS = "http://localhost:4200"
 ```
 
-The cloud profile uses Gemini `gemini-2.5-flash` by default. Override the model with `GOOGLE_MODEL` if needed. The cloud profile sends PR-derived prompt content to the configured model provider; use it only when your organization's data-handling rules permit this.
+These database, MCP, and CORS values are only for running the cloud model profile against local services. The cloud profile requires `PORT`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS`; it does not fall back to localhost. Render supplies production values through the Blueprint. The cloud profile uses Gemini `gemini-2.5-flash` by default. Override the model with `GOOGLE_MODEL` if needed. The cloud profile sends PR-derived prompt content to the configured model provider; use it only when your organization's data-handling rules permit this.
 
 To select Anthropic instead, set both its API key and the chat provider before starting the cloud profile:
 
@@ -176,6 +182,15 @@ npm ci
 npm run build
 npm test
 ```
+
+The standard `build` command is for local development. For a production build, set `API_BASE_URL` to the deployed orchestrator's HTTPS `/api/reviews` URL and run:
+
+```powershell
+$env:API_BASE_URL = "https://<orchestrator-service>.onrender.com/api/reviews"
+npm run build:production
+```
+
+The production build fails if `API_BASE_URL` is unset, preventing a localhost URL from being embedded in the deployed dashboard. The Render Blueprint sets this variable for the static site automatically.
 
 The Angular test script uses ChromeHeadless through Karma and requires a compatible Chrome/Chromium installation.
 

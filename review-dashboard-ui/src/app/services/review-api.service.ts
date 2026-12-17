@@ -14,8 +14,15 @@ declare global {
 @Injectable({ providedIn: 'root' })
 export class ReviewApiService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl =
-    window.__GUARDRAIL_CONFIG__?.apiBaseUrl ?? 'http://localhost:8080/api/reviews';
+  private readonly baseUrl = this.resolveBaseUrl();
+
+  private resolveBaseUrl(): string {
+    const apiBaseUrl = window.__GUARDRAIL_CONFIG__?.apiBaseUrl;
+    if (!apiBaseUrl) {
+      throw new Error('Review API base URL is not configured.');
+    }
+    return apiBaseUrl;
+  }
 
   getReviews(): Observable<PrReviewSummary[]> {
     return this.http.get<PrReviewSummary[]>(this.baseUrl);

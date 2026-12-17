@@ -105,7 +105,7 @@ The current application does not expose a dedicated health/readiness endpoint. A
 
 The repository root's `render.yaml` defines free-tier Docker services for the MCP server and orchestrator, plus a static Angular site. The blueprint does not create a database: provide a persistent PostgreSQL service and set `DATABASE_URL` to a JDBC URL (`jdbc:postgresql://...`), along with `DATABASE_USERNAME` and `DATABASE_PASSWORD`. A free Render PostgreSQL instance may expire; confirm the selected provider's retention limits before using it for data you need to keep.
 
-When creating the Blueprint, enter `GOOGLE_API_KEY` and the GitHub values in Render's environment settings. `sync: false` in the Blueprint means Render prompts for the value; it does not set the secret to the string `false`. The cloud profile selects Google Gemini by default. To use Anthropic instead, add `ANTHROPIC_API_KEY` and set `SPRING_AI_MODEL_CHAT=anthropic` on the API service. `API_BASE_URL` is wired to the orchestrator service URL. The blueprint sets the default CORS origin to `https://ai-pr-architect-guardrail-ui.onrender.com`; if Render assigns the dashboard a different hostname, update `CORS_ALLOWED_ORIGINS` on the API service to match and redeploy it.
+When creating the Blueprint, enter `GOOGLE_API_KEY` and the GitHub values in Render's environment settings. `sync: false` in the Blueprint means Render prompts for the value; it does not set the secret to the string `false`. The cloud profile selects Google Gemini by default and requires `MCP_SERVER_URL` and `CORS_ALLOWED_ORIGINS` to be set explicitly; it has no localhost fallbacks. To use Anthropic instead, add `ANTHROPIC_API_KEY` and set `SPRING_AI_MODEL_CHAT=anthropic` on the API service. `API_BASE_URL` is wired to the orchestrator service URL, and the production frontend build fails if it is missing. The Blueprint currently names the dashboard `ai-pr-architect-guardrail-ui` and sets `CORS_ALLOWED_ORIGINS` to `https://ai-pr-architect-guardrail-ui.onrender.com`; if Render assigns a different hostname (or you create a static site manually with another name), update the API service's CORS value and redeploy it. Multiple origins can be comma-separated, for example `https://ai-pr-architect-guardrail-ui.onrender.com,http://localhost:4200`; use only deployed HTTPS origins in production.
 
 These public services do not add authentication. Use only public, non-sensitive test PRs; keep GitHub comment posting disabled unless you explicitly intend to grant write access. Free web services can sleep when idle, so the first review may take longer while services wake up.
 
@@ -121,6 +121,12 @@ Configuration is read from environment variables and Spring YAML profiles. A pla
 | `GOOGLE_MODEL` | Gemini model; defaults to `gemini-2.5-flash` |
 | `SPRING_AI_MODEL_CHAT` | Cloud provider selection; defaults to `google-genai` |
 | `ANTHROPIC_API_KEY` | Required only when selecting Anthropic |
+| `PORT` | Required cloud-profile HTTP port; provided by Render |
+| `DATABASE_URL` | Required cloud-profile JDBC URL |
+| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | Required cloud-profile database credentials |
+| `MCP_SERVER_URL` | Required cloud-profile MCP service URL |
+| `CORS_ALLOWED_ORIGINS` | Required browser origins; comma-separated list supported |
+| `API_BASE_URL` | Required production dashboard API URL; set for the static-site build |
 | `GUARDRAIL_GITHUB_POSTCOMMENTS` | Server-wide default for comment posting |
 | `spring.profiles.active=local` | Ollama profile; local is the default |
 | `spring.profiles.active=cloud` | Gemini by default; provider can be selected with `SPRING_AI_MODEL_CHAT` |
