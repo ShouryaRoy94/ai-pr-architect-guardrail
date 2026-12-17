@@ -1,0 +1,21 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: mcp-code-inspector-server
+  ai:
+    mcp:
+      server:
+        name: java-architect-mcp-server
+        version: 1.0.0
+        instructions: >
+          Inspects Java source code ASTs for Spring Boot and SOLID anti-patterns,
+          checks method complexity and field injection, and validates JUnit 5 test syntax.
+        protocol: STREAMABLE
+        type: SYNC
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false

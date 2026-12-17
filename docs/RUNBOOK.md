@@ -1,0 +1,138 @@
+# Operations Runbook
+
+This runbook covers local development and diagnosis. The current application is not hardened for public production deployment.
+
+## Start-up order
+
+1. Start PostgreSQL:
+   ```powershell
+   docker compose up -d postgres
+   docker compose ps
+   ```
+2. Start Ollama and confirm the configured model is available, or prepare the cloud profile.
+3. Start the MCP server on port `8081`.
+4. Start the orchestrator on port `8080`.
+5. Start the Angular dashboard on port `4200`.
+
+Start the MCP server before the orchestrator because the MCP client connects during orchestrator startup.
+
+See [SETUP.md](SETUP.md) for full clean-machine instructions.
+
+## Review lifecycle
+
+| Status | Meaning |
+|---|---|
+| `PENDING` | Accepted and awaiting processing |
+| `IN_PROGRESS` | GitHub fetch, MCP inspection, or model review is underway |
+| `COMPLETED` | Summary and findings were persisted |
+| `FAILED` | Processing failed; inspect `errorMessage` and service logs |
+
+Long `IN_PROGRESS` periods are possible with local model inference. The 14B model may take several minutes on CPU, and initial model loading adds latency. The UI polling interval does not control or accelerate backend work.
+
+## Useful checks
+
+### Container and database
+
+```powershell
+docker compose ps
+docker exec guardrail-postgres pg_isready -U guardrail -d pr_guardrail
+docker exec guardrail-postgres psql -U guardrail -d pr_guardrail -c "SELECT id, repo_full_name, pr_number, status, error_message, created_at, completed_at FROM pr_reviews ORDER BY id DESC LIMIT 10;"
+```
+
+### Ollama
+
+```powershell
+ollama list
+ollama ps
+Invoke-RestMethod http://localhost:11434/api/tags
+```
+
+If a test prompt takes a long time, check CPU/RAM/GPU usage and the Ollama process output. Local inference time depends heavily on model size, quantization, available memory, hardware acceleration, and prompt size.
+
+### HTTP API
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/api/reviews"
+Invoke-RestMethod -Uri "http://localhost:8080/api/reviews/<review-id>"
+```
+
+The current application does not expose a dedicated health/readiness endpoint. A successful response from the API routes is a stronger check than merely seeing a port open.
+
+## Common failures
+
+### Review returns `FAILED` before model review
+
+- Confirm the PR URL is HTTPS and uses `github.com`.
+- Confirm the repository and PR are accessible to the configured GitHub token.
+- Check GitHub rate-limit/permission errors in orchestrator logs.
+- Verify the PR still exists and is not from an inaccessible private repository.
+
+### Review remains `IN_PROGRESS`
+
+- Query the review record and inspect orchestrator logs.
+- Confirm Ollama is responding and the configured model is loaded, or verify cloud credentials/provider availability.
+- Check whether the MCP server is reachable on port `8081`.
+- Local generation can be slow. The current application has no explicit Ollama request timeout or stale-review recovery. A process restart interrupts in-flight jobs and can leave their persisted statuses stale; understand this before restarting.
+
+### Orchestrator fails while starting
+
+- Ensure PostgreSQL is healthy.
+- Start the MCP service first and confirm it is listening on `8081`.
+- Verify the selected model profile and required API key.
+- Inspect the first startup exception in the orchestrator logs rather than repeatedly restarting.
+
+### GitHub webhook returns `401`
+
+- Ensure `GITHUB_WEBHOOK_SECRET` is set in the orchestrator process environment.
+- Confirm the webhook is configured with the exact same secret.
+- Verify `X-Hub-Signature-256` is present and the webhook body has not been modified by a proxy.
+
+### GitHub comment posting fails
+
+- Comment posting is disabled by default.
+- If enabled, verify the token has the required write permission for issue/PR comments.
+- Use `postComments: false` to disable posting for a specific direct submission.
+- The review processing path also records comment-posting errors; findings may have been persisted before a run becomes `FAILED`.
+
+### Dashboard cannot reach the API
+
+- Confirm the orchestrator is listening on port `8080`.
+- The current dashboard uses the fixed API base URL `http://localhost:8080/api/reviews`.
+- The API's CORS configuration currently allows `http://localhost:4200`.
+
+## Configuration and secrets
+
+Configuration is read from environment variables and Spring YAML profiles. A plain `.env` file is not automatically loaded by Spring Boot.
+
+| Variable / setting | Used for |
+|---|---|
+| `GITHUB_TOKEN` | GitHub REST API authentication and optional comment posting |
+| `GITHUB_WEBHOOK_SECRET` | HMAC verification for GitHub webhooks |
+| `ANTHROPIC_API_KEY` | Anthropic cloud profile |
+| `GUARDRAIL_GITHUB_POSTCOMMENTS` | Server-wide default for comment posting |
+| `spring.profiles.active=local` | Ollama profile; local is the default |
+| `spring.profiles.active=cloud` | Anthropic profile |
+
+Never paste credentials into source files, screenshots, issue trackers, or committed documentation. Before pushing, inspect `.env.example` and ensure it contains placeholders only. Rotate any real credential that may have been exposed.
+
+## Stop and data retention
+
+Stop Gradle/npm processes with `Ctrl+C`. Stop containers while preserving data:
+
+```powershell
+docker compose down
+```
+
+`docker compose down -v` deletes named volumes and permanently removes local database data. Use it only when that deletion is intended.
+
+## Before any shared or production deployment
+
+- Add authentication, authorization, and repository-level access controls.
+- Restrict network exposure and configure HTTPS.
+- Replace default database credentials and use a managed secrets mechanism.
+- Add schema migrations, backup/restore procedures, and retention controls.
+- Add Ollama/model request timeouts, bounded concurrency, queue/backpressure, retry policy, and stale-run recovery.
+- Add health/readiness endpoints, metrics, tracing, and centralized log retention.
+- Review model data handling and GitHub token permissions.
+- Validate generated tests in isolated CI; do not treat syntax validation as test execution.
+- Enable GitHub comments only after explicit authorization and permission review.

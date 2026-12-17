@@ -1,0 +1,4 @@
+rootProject.name = 'ai-pr-architect-guardrail'
+
+include 'mcp-code-inspector-server'
+include 'pr-review-orchestrator'

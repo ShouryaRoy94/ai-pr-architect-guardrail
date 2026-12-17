@@ -1,0 +1,131 @@
+<div class="dashboard-shell">
+  <header class="topbar">
+    <div>
+      <h1>PR Architectural Guardrail</h1>
+      <p class="subtitle">
+        MCP AST Analysis + Spring AI Agent + Local Ollama / Cloud Review Workbench
+      </p>
+    </div>
+    <button type="button" class="refresh-btn"
+            (click)="refreshReviews()" [disabled]="loading()">
+      {{ loading() ? 'Refreshing...' : 'Refresh Reviews' }}
+    </button>
+  </header>
+
+  <form class="submit-pr-form" (submit)="$event.preventDefault(); submitPr()">
+    <label for="pr-url">Review a GitHub Pull Request</label>
+    <div class="submit-pr-controls">
+      <input id="pr-url"
+             type="url"
+             placeholder="https://github.com/owner/repo/pull/123"
+             [value]="prUrlInput()"
+             (input)="updatePrUrlInput($event)"
+             required>
+      <select aria-label="GitHub comment behavior"
+              [value]="postCommentsChoice()"
+              (change)="updatePostCommentsChoice($event)">
+        <option value="default">Use server comment setting</option>
+        <option value="true">Post review comment</option>
+        <option value="false">Do not post comment</option>
+      </select>
+      <button type="submit" class="submit-btn"
+              [disabled]="submitting() || !prUrlInput().trim()">
+        {{ submitting() ? 'Submitting...' : 'Submit PR' }}
+      </button>
+    </div>
+  </form>
+
+  @if (error()) {
+    <div class="error-banner">{{ error() }}</div>
+  }
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <h2>Pull Request Runs ({{ reviews().length }})</h2>
+
+      @if (reviews().length === 0 && !loading()) {
+        <p class="empty-msg">
+          No PR reviews recorded yet. Submit a GitHub PR URL above or send a webhook to
+          <code>/api/webhooks/github</code>.
+        </p>
+      }
+
+      <ul class="pr-list">
+        @for (item of reviews(); track item.id) {
+          <li>
+            <button type="button"
+                    class="pr-item"
+                    [class.active]="selectedReviewId() === item.id"
+                    (click)="selectReview(item.id)">
+              <div class="pr-top">
+                <span class="pr-number">#{{ item.prNumber }}</span>
+                <span class="status-pill"
+                      [attr.data-status]="item.status">{{ item.status }}</span>
+              </div>
+              <div class="pr-title">{{ item.prTitle || 'Untitled PR' }}</div>
+              <div class="pr-meta">
+                <span>{{ item.repoFullName }}</span>
+                <span>{{ item.createdAt | date:'shortTime' }}</span>
+              </div>
+            </button>
+          </li>
+        }
+      </ul>
+    </aside>
+
+    <main class="detail-pane">
+      @if (selectedReview(); as review) {
+        <section class="summary-card">
+          <div class="summary-head">
+            <div>
+              <h2>{{ review.repoFullName }} - PR #{{ review.prNumber }}</h2>
+              <p class="pr-sub">
+                {{ review.prTitle }} · SHA <code>{{ review.headSha || 'n/a' }}</code>
+                @if (review.prUrl) {
+                  · <a [href]="review.prUrl" target="_blank" rel="noopener noreferrer">Open PR</a>
+                }
+              </p>
+            </div>
+            <span class="status-pill"
+                  [attr.data-status]="review.status">{{ review.status }}</span>
+          </div>
+
+          <p class="overall-summary">
+            {{ review.overallSummary || 'Review is queued or in progress...' }}
+          </p>
+
+          @if (review.status === 'FAILED' && review.errorMessage) {
+            <div class="review-error">
+              <strong>Review failed:</strong> {{ review.errorMessage }}
+            </div>
+          }
+
+          <div class="filter-bar">
+            @for (severity of ['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW']; track severity) {
+              <button type="button"
+                      class="filter-btn"
+                      [class.selected]="severityFilter() === severity"
+                      (click)="severityFilter.set(severity)">
+                {{ severity }}
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="findings-list">
+          @for (finding of filteredFindings(); track finding.id) {
+            <app-finding-card [finding]="finding" />
+          } @empty {
+            <div class="empty-card">No findings match the selected severity filter.</div>
+          }
+        </section>
+      } @else {
+        <div class="empty-card">
+          Select or trigger a Pull Request review to inspect AST and AI findings.
+        </div>
+      }
+    </main>
+  </div>
+
+  <footer class="creator-credit">Created by: Shourya Roy</footer>
+</div>

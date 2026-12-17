@@ -1,0 +1,33 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: pr-review-orchestrator
+  profiles:
+    default: local
+  datasource:
+    url: jdbc:postgresql://localhost:5432/pr_guardrail
+    username: guardrail
+    password: guardrail_local_pwd
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  ai:
+    mcp:
+      client:
+        name: pr-guardrail-orchestrator
+        type: SYNC
+        request-timeout: 60s
+        streamable-http:
+          connections:
+            code-inspector:
+              url: http://localhost:8081
+
+guardrail:
+  github:
+    api-url: https://api.github.com
+    token: ${GITHUB_TOKEN:}
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET:}
+    post-comments: false
