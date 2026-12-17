@@ -126,4 +126,4 @@ For a production Angular build, set `API_BASE_URL` to the deployed orchestrator'
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+See [LICENSE](LICENSE).
