@@ -63,7 +63,7 @@ Only add origins that should be allowed to make browser requests. CORS is not au
 4. Confirm service URLs, required environment variables, and CORS origin.
 5. Submit a public, non-sensitive PR as a smoke test. Keep comment posting disabled.
 
-The orchestrator initializes its MCP client during Spring startup. A sleeping/unavailable MCP service can make client initialization time out before the API binds the Render `PORT`. In this case Render may report **“No open ports detected”** and restart the orchestrator. Check MCP service state/logs and `MCP_SERVER_URL` before restarting the orchestrator again. Free service cold starts may exceed the MCP client's startup timeout.
+The cloud profile sets `spring.ai.mcp.client.initialized=false`, so the orchestrator does not wait for the MCP handshake before binding the Render `PORT`. If Render still reports **“No open ports detected”**, inspect the first startup exception; check required environment variables and database connectivity before assuming it is MCP-related.
 
 ## Smoke checks
 
@@ -99,8 +99,8 @@ For a review that does not complete:
 
 - Confirm `PORT` exists in the Render service environment (Render normally injects it).
 - Confirm required cloud-profile values are present: `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `MCP_SERVER_URL`, and `CORS_ALLOWED_ORIGINS`.
-- If the deepest cause is a 20-second MCP/client initialization timeout, verify the MCP service is live and the URL is its HTTPS base host. Spring AI uses the Streamable HTTP endpoint `/mcp` by default.
-- Wait for a sleeping MCP service to wake, verify its Spring startup logs, then restart the orchestrator.
+- If the deepest cause is an MCP timeout during review processing, verify the MCP service is live and `MCP_SERVER_URL` is its HTTPS base host. Spring AI uses the Streamable HTTP endpoint `/mcp` by default; the configured request timeout is 60 seconds.
+- Wait for a sleeping MCP service to wake, then retry the review. The cloud profile disables eager MCP initialization at startup; local development retains eager initialization.
 - If MCP is live and the failure persists, capture the first `ERROR` / `Application run failed` lines as well as the final `Caused by` lines. A stack-trace tail alone may not include the top-level bean or connection failure.
 - If the exception names the datasource instead, verify that `DATABASE_URL` is a JDBC URL, credentials match, and the database accepts TLS/network connections from Render.
 

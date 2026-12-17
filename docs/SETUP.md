@@ -66,13 +66,13 @@ The production frontend build fails if `API_BASE_URL` is unset or is not HTTP(S)
 
 ## 4. Deploy in dependency order
 
-The orchestrator initializes its MCP client during Spring startup, so the MCP endpoint must respond before the orchestrator can bind its web port.
+The cloud profile disables eager MCP initialization, allowing the orchestrator to bind its web port independently of the MCP startup handshake. MCP must still respond to review-time tool calls.
 
 1. Deploy the MCP service. Wait for Render to show it is live and its logs show the Spring application started.
-2. Deploy or restart the orchestrator after MCP is available. Confirm startup completes and Render detects its configured `PORT`.
+2. Deploy the orchestrator. Confirm startup completes and Render detects its configured `PORT`.
 3. Deploy the static site. Confirm the production build succeeds and the generated runtime configuration points at the deployed orchestrator.
 
-If Render reports **“No open ports detected”** for the orchestrator and its logs show a 20-second MCP/client initialization timeout, investigate `MCP_SERVER_URL` and the MCP service's live state before repeatedly restarting the orchestrator. On a free plan, a sleeping MCP service may not wake within the client's startup timeout. See [the runbook startup troubleshooting](RUNBOOK.md#orchestrator-fails-during-startup).
+The cloud profile's 60-second MCP request timeout applies when a review invokes MCP tools. On a free plan, a sleeping MCP service can delay those first calls; see [the runbook startup troubleshooting](RUNBOOK.md#orchestrator-fails-during-startup) if MCP requests fail.
 
 ## 5. Configure optional GitHub webhook
 

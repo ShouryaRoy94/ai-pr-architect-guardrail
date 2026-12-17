@@ -91,7 +91,7 @@ sequenceDiagram
 
 ## Startup dependencies and cold starts
 
-The MCP client initializes while the orchestrator's Spring context starts. The MCP service therefore needs to be reachable before the orchestrator can bind its web port. On free hosting, the MCP service may be asleep or still waking; an MCP initialization timeout can cause orchestrator startup to fail, after which Render reports that no application port was detected. Deploy and wait for the MCP service to become live before restarting the orchestrator. See the [runbook](RUNBOOK.md#orchestrator-fails-during-startup).
+The cloud profile disables eager MCP client initialization so the orchestrator can bind its web port without waiting for the MCP handshake. MCP requests use a 60-second timeout. The MCP service still needs to be reachable when reviews invoke its tools; on a free plan, a sleeping service can add latency or cause a review to fail if it does not wake within the timeout. The local profile keeps the default eager initialization behavior, so start MCP before the local orchestrator. See the [runbook](RUNBOOK.md#orchestrator-fails-during-startup).
 
 ## Production settings
 

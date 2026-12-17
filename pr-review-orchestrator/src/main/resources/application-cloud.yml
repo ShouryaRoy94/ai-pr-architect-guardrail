@@ -15,6 +15,8 @@ spring:
       chat: ${SPRING_AI_MODEL_CHAT:google-genai}
     mcp:
       client:
+        initialized: false
+        request-timeout: 60s
         streamable-http:
           connections:
             code-inspector:
