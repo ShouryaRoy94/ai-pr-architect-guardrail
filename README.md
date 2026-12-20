@@ -31,11 +31,22 @@ See [ARCHITECTURE](docs/ARCHITECTURE.md) for runtime flows and trust boundaries,
 - Persists review lifecycle state, summaries, and findings in PostgreSQL.
 - Displays review status and findings in the Angular dashboard.
 
-## Screenshot
+## Screenshots and demo
+
+### Dashboard screenshot
 
 ![AI PR Architect Guardrail dashboard showing a completed review](docs/images/dashboard-working.png)
 
 The screenshot shows a completed review of the public `spring-projects/spring-petclinic` PR #2681.
+
+### PR Architect Guadrail walkthrough
+
+<video controls width="800">
+  <source src="docs/images/pr-review-demo.mp4" type="video/mp4">
+  Your browser does not support the video tag.
+</video>
+
+The walkthrough demonstrates the pull request review flow in the dashboard.
 
 ## Technology
 
