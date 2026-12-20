@@ -2,7 +2,7 @@
 
 An AI-assisted pull request review service. It combines deterministic Java AST checks, Spring AI model reasoning, GitHub pull request data, PostgreSQL persistence, and an Angular dashboard.
 
-> **Live deployment:** [Review Dashboard](https://review-dashboard-ui.onrender.com). This prototype is intended for controlled evaluation. Findings and generated drafts are suggestions for human review.
+> **Live deployment:** [Review Dashboard](https://review-dashboard-ui.onrender.com) : This prototype is intended for controlled evaluation. Findings and generated drafts are suggestions for human review.
 
 ## Production deployment architecture
 
