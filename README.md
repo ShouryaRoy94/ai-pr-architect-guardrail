@@ -1,10 +1,18 @@
-# AI PR Architect Guardrail
+<div align="center">
+  <h1>🤖 AI PR Architect Guardrail</h1>
+  <p><strong>Bring deterministic code analysis and AI-powered insights to your pull request reviews.</strong></p>
+  <p>
+    <a href="https://review-dashboard-ui.onrender.com"><img src="https://img.shields.io/badge/Live_Dashboard-Open-6C63FF?style=for-the-badge" alt="Open the live dashboard"></a>
+    <img src="https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
+    <img src="https://img.shields.io/badge/Spring_Boot-4.2.0-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4.2.0">
+    <img src="https://img.shields.io/badge/Angular-19-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular 19">
+    <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+  </p>
+</div>
 
-An AI-assisted pull request review service. It combines deterministic Java AST checks, Spring AI model reasoning, GitHub pull request data, PostgreSQL persistence, and an Angular dashboard.
+> **Evaluation prototype:** Findings and generated drafts are suggestions for human review. See [Important limitations](#important-limitations) before using the live dashboard.
 
-> **Live deployment:** [Review Dashboard](https://review-dashboard-ui.onrender.com) : This prototype is intended for controlled evaluation. Findings and generated drafts are suggestions for human review.
-
-## Production deployment architecture
+## 🏗️ Production deployment architecture
 
 ```mermaid
 flowchart LR
@@ -21,7 +29,7 @@ The Render Blueprint defines the dashboard, orchestrator, and MCP server. Postgr
 
 See [ARCHITECTURE](docs/ARCHITECTURE.md) for runtime flows and trust boundaries, [SETUP](docs/SETUP.md) for production deployment, [RUNBOOK](docs/RUNBOOK.md) for operations and incident diagnosis, and [LOCAL-DEVELOPMENT](docs/LOCAL-DEVELOPMENT.md) for local development.
 
-## What it does
+## ✨ What it does
 
 - Accepts GitHub PR URLs through the dashboard or `POST /api/reviews`.
 - Accepts signed GitHub `pull_request` webhooks at `POST /api/webhooks/github`.
@@ -31,21 +39,21 @@ See [ARCHITECTURE](docs/ARCHITECTURE.md) for runtime flows and trust boundaries,
 - Persists review lifecycle state, summaries, and findings in PostgreSQL.
 - Displays review status and findings in the Angular dashboard.
 
-## Screenshots and demo
+## 🎬 Screenshots and demo
 
-### Dashboard screenshot
+### 📊 Dashboard
 
 ![AI PR Architect Guardrail dashboard showing a completed review](docs/images/dashboard-working.png)
 
 The screenshot shows a completed review of the public `spring-projects/spring-petclinic` PR #2681.
 
-### PR Architect Guardrail walkthrough
+### ▶️ Watch the walkthrough
 
-[![Watch the PR review walkthrough](docs/images/dashboard-working.png)](docs/images/pr-review-demo.mp4)
+[![Watch the PR Architect Guardrail walkthrough on YouTube](https://img.youtube.com/vi/z-ZtC_YoW5E/hqdefault.jpg)](https://www.youtube.com/watch?v=z-ZtC_YoW5E)
 
-The walkthrough demonstrates the pull request review flow in the dashboard. Select the preview to open and play the MP4 video.
+Click the preview to stream the pull request review walkthrough on YouTube.
 
-## Technology
+## 🧰 Technology
 
 - Java 21, Gradle 8.14 wrapper, Groovy DSL
 - Spring Boot 4.2.0, Spring AI 2.1.0
@@ -55,7 +63,7 @@ The walkthrough demonstrates the pull request review flow in the dashboard. Sele
 - Cloud model default: Google Gemini `gemini-3.5-flash-lite`; Anthropic is optional
 - Local model option: Ollama `qwen2.5-coder:14b`
 
-## Render deployment
+## ☁️ Render deployment
 
 1. For a fresh deployment, connect the repository to Render and create services from the root [`render.yaml`](render.yaml). If API/MCP services already exist, configure or sync those services instead of creating duplicates.
 2. Provide an external PostgreSQL database and set `DATABASE_URL`, `DATABASE_USERNAME`, and `DATABASE_PASSWORD` on the orchestrator.
@@ -65,7 +73,7 @@ The walkthrough demonstrates the pull request review flow in the dashboard. Sele
 
 `sync: false` in the Blueprint means Render prompts for a value; it does not set the environment variable to the literal string `false`. For the static site, use `npm ci && npm run build:production` and set `API_BASE_URL` to the orchestrator's HTTPS `/api/reviews` URL. The production build rejects missing, non-HTTPS, or loopback URLs. If the live dashboard still calls localhost, verify the Render build command and `API_BASE_URL`, then trigger a fresh deploy. Details and troubleshooting steps are in the [deployment runbook](docs/RUNBOOK.md#render-deployment).
 
-## API overview
+## 🔌 API overview
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -76,7 +84,7 @@ The walkthrough demonstrates the pull request review flow in the dashboard. Sele
 
 Review states are `PENDING`, `IN_PROGRESS`, `COMPLETED`, and `FAILED`.
 
-## Review state
+## 🔄 Review state
 
 | State | Meaning |
 |---|---|
@@ -87,7 +95,7 @@ Review states are `PENDING`, `IN_PROGRESS`, `COMPLETED`, and `FAILED`.
 
 The dashboard polls active reviews and displays persisted failure messages. Review processing continues asynchronously after the initial `202 Accepted` response.
 
-## Important limitations
+## ⚠️ Important limitations
 
 - The API has no user authentication or authorization. CORS is not an access-control mechanism. Do not expose it to untrusted users without adding authentication and authorization.
 - The cloud deployment processes PR source and diffs with the configured model provider. Obtain data-handling approval before sending private or sensitive code.
@@ -99,7 +107,7 @@ The dashboard polls active reviews and displays persisted failure messages. Revi
 
 This deployment is appropriate for controlled evaluation with public, non-sensitive repositories—not as a replacement for required code review, CI, SAST/DAST, or merge protection.
 
-## Repo layout
+## 🗂️ Repo layout
 
 ```text
 ai-pr-architect-guardrail/
@@ -118,7 +126,7 @@ ai-pr-architect-guardrail/
 └── build.gradle
 ```
 
-## Local development and validation
+## 🛠️ Local development and validation
 
 For a local environment with Java 21, Docker Compose, Node.js/npm, PostgreSQL, and Ollama or a model-provider key, follow [LOCAL-DEVELOPMENT](docs/LOCAL-DEVELOPMENT.md).
 
@@ -131,6 +139,6 @@ npm test
 
 For a production Angular build, set `API_BASE_URL` to the deployed orchestrator's HTTPS `/api/reviews` URL and use `npm run build:production`.
 
-## License
+## 📄 License
 
 See [LICENSE](LICENSE)
