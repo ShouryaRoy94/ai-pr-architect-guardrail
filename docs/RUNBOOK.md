@@ -10,7 +10,7 @@ This runbook covers the Render deployment represented by the root `render.yaml` 
 - **PostgreSQL:** Provisioned outside the Blueprint (for example, a managed PostgreSQL provider); the operator owns retention, backups, and access controls.
 - **Model provider:** Google Gemini by default; Anthropic is selectable.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for diagrams and trust boundaries, and [SETUP.md](SETUP.md) for deployment steps. Local-only commands and localhost URLs are in [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md).
+See [ARCHITECTURE](ARCHITECTURE.md) for diagrams and trust boundaries, and [SETUP](SETUP.md) for deployment steps. Local-only commands and localhost URLs are in [LOCAL-DEVELOPMENT](LOCAL-DEVELOPMENT.md).
 
 ## Deployment configuration
 
@@ -139,4 +139,4 @@ Comment posting mutates GitHub and is disabled by default. If explicitly enabled
 
 ## Local development
 
-For localhost ports, Docker Compose, Ollama commands, and local smoke tests, use [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md). Do not carry those local URLs or credentials into the cloud profile.
+For localhost ports, Docker Compose, Ollama commands, and local smoke tests, use [LOCAL-DEVELOPMENT](LOCAL-DEVELOPMENT.md). Do not carry those local URLs or credentials into the cloud profile.
