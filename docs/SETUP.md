@@ -2,7 +2,7 @@
 
 This guide deploys the services defined by the repository-root `render.yaml` Blueprint. The production dashboard and backend use HTTPS service URLs and required environment configuration; local addresses are not used as production fallbacks.
 
-> **Before deployment:** This application has no user authentication or authorization. Deploy only for controlled evaluation with public, non-sensitive repositories. Do not treat it as a production service for untrusted users until the security and reliability gaps in [ARCHITECTURE.md](ARCHITECTURE.md#operational-and-security-gaps) are addressed.
+> **Before deployment:** This application has no user authentication or authorization. Deploy only for controlled evaluation with public, non-sensitive repositories. Do not treat it as a production service for untrusted users until the security and reliability gaps in [ARCHITECTURE](ARCHITECTURE.md#operational-and-security-gaps) are addressed.
 
 ## 1. Prerequisites
 
@@ -95,4 +95,4 @@ The direct dashboard flow does not require a GitHub webhook. To enable automatic
 
 Free instances can sleep while idle. The first request may take longer while services wake up. This project has no dedicated health endpoint, durable work queue, or stale-review recovery, so verify both Render service logs and the persisted review state.
 
-For ongoing operations, deployment troubleshooting, environment variable definitions, and limitations, see [RUNBOOK.md](RUNBOOK.md).
+For ongoing operations, deployment troubleshooting, environment variable definitions, and limitations, see [RUNBOOK](RUNBOOK.md).
