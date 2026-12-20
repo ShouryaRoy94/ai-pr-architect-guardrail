@@ -39,14 +39,11 @@ See [ARCHITECTURE](docs/ARCHITECTURE.md) for runtime flows and trust boundaries,
 
 The screenshot shows a completed review of the public `spring-projects/spring-petclinic` PR #2681.
 
-### PR Architect Guadrail walkthrough
+### PR Architect Guardrail walkthrough
 
-<video controls width="800">
-  <source src="docs/images/pr-review-demo.mp4" type="video/mp4">
-  Your browser does not support the video tag.
-</video>
+[![Watch the PR review walkthrough](docs/images/dashboard-working.png)](docs/images/pr-review-demo.mp4)
 
-The walkthrough demonstrates the pull request review flow in the dashboard.
+The walkthrough demonstrates the pull request review flow in the dashboard. Select the preview to open and play the MP4 video.
 
 ## Technology
 
