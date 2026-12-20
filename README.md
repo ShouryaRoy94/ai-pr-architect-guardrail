@@ -2,7 +2,7 @@
 
 An AI-assisted pull request review service. It combines deterministic Java AST checks, Spring AI model reasoning, GitHub pull request data, PostgreSQL persistence, and an Angular dashboard.
 
-> **Live deployment:** [Open the dashboard](https://review-dashboard-ui.onrender.com). This prototype is intended for controlled evaluation. Findings and generated drafts are suggestions for human review.
+> **Live deployment:** [Review Dashboard](https://review-dashboard-ui.onrender.com). This prototype is intended for controlled evaluation. Findings and generated drafts are suggestions for human review.
 
 ## Production deployment architecture
 
@@ -19,7 +19,7 @@ flowchart LR
 
 The Render Blueprint defines the dashboard, orchestrator, and MCP server. PostgreSQL is external to the Blueprint and must be provided separately. The application reads provider credentials and service URLs from deployment environment variables; production profiles and builds do not use localhost fallbacks.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for runtime flows and trust boundaries, [docs/SETUP.md](docs/SETUP.md) for production deployment, [docs/RUNBOOK.md](docs/RUNBOOK.md) for operations and incident diagnosis, and [docs/LOCAL-DEVELOPMENT.md](docs/LOCAL-DEVELOPMENT.md) for local development.
+See [ARCHITECTURE](docs/ARCHITECTURE.md) for runtime flows and trust boundaries, [SETUP](docs/SETUP.md) for production deployment, [RUNBOOK](docs/RUNBOOK.md) for operations and incident diagnosis, and [LOCAL-DEVELOPMENT](docs/LOCAL-DEVELOPMENT.md) for local development.
 
 ## What it does
 
@@ -112,7 +112,7 @@ ai-pr-architect-guardrail/
 
 ## Local development and validation
 
-For a local environment with Java 21, Docker Compose, Node.js/npm, PostgreSQL, and Ollama or a model-provider key, follow [docs/LOCAL-DEVELOPMENT.md](docs/LOCAL-DEVELOPMENT.md).
+For a local environment with Java 21, Docker Compose, Node.js/npm, PostgreSQL, and Ollama or a model-provider key, follow [LOCAL-DEVELOPMENT](docs/LOCAL-DEVELOPMENT.md).
 
 ```powershell
 .\gradlew.bat test
