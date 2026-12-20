@@ -114,7 +114,7 @@ Use the [operations runbook](RUNBOOK.md) for deployment steps and current Bluepr
 
 ## Local development
 
-Local-only ports and URLs belong to `application-local.yml`, Docker Compose, and the Angular development configuration. They are not production defaults. Follow [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) to run the services locally.
+Local-only ports and URLs belong to `application-local.yml`, Docker Compose, and the Angular development configuration. They are not production defaults. Follow [DEVELOPMENT](LOCAL-DEVELOPMENT.md) to run the services locally.
 
 ## Operational and security gaps
 
