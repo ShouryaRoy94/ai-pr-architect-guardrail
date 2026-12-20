@@ -1,6 +1,6 @@
 # Local Development Guide
 
-This guide covers a fresh checkout on Windows PowerShell, with notes for macOS/Linux. It starts the database, MCP server, orchestrator, and Angular dashboard for local development. For cloud deployment, follow [SETUP.md](SETUP.md).
+This guide covers a fresh checkout on Windows PowerShell, with notes for macOS/Linux. It starts the database, MCP server, orchestrator, and Angular dashboard for local development. For cloud deployment, follow [SETUP](SETUP.md).
 
 ## 1. Prerequisites
 
